@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ZipPick</title>
+<meta name="description" content="Order ahead and pick up without waiting.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#5a2ea6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="assets/app.css?v=5b89d8c3">
+</head><body>
+<header><div class="w"><svg id="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#5a2ea6"/><path d="M8 29 35 13q5 1 4 6L13 36q-5-1-5-7" fill="#cf7f27"/><path d="M8 29 35 13q3 0 4 3L11 32" fill="#efb35a"/></svg><div><h1 id="shop">Tiffin Centre</h1><p id="state">Order ahead, pick up hot</p></div><nav aria-label="Views"><button id="t-buy">Order</button><button id="t-shop">Shop screen</button><button id="t-new">Set up a shop</button></nav></div></header>
+<div class="w demo" id="demo"><b class="zp">Powered by ZipPick</b> Test version with a sample shop, prices and orders. No real money moves. <button id="reset">Reset the demo</button></div>
+<main class="w" id="main"></main>
+<div id="bar" hidden><button id="sum" class="p" data-a="done" hidden></button><div id="voice" hidden></div><form id="say"><div id="compose"><input id="msg" aria-label="Type your order" placeholder="Type or speak your order" maxlength="200" autocomplete="off" enterkeyhint="send"><button class="p" id="send" hidden>Send</button><button type="button" class="p" id="mic" data-a="mic" aria-label="Speak your order"><svg viewBox="0 0 24 24" aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div></form></div><div id="ov" hidden role="dialog" aria-modal="true" aria-label="Payment"></div><div id="toast" role="status" hidden></div>
+<script src="assets/app.js?v=5b89d8c3"></script>
+</body></html>
