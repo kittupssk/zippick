@@ -152,7 +152,7 @@ async function out(name,rows,info){try{await lib()}catch{return toast('Could not
 function place(p){if(S.orders.some(o=>o.pay==p.id))return; // same payment never makes two orders
  let code;do code=String(1000+Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*9000));while(S.orders.some(o=>/make|ready/.test(o.st)&&o.code==code));
  S.orders.push({no:S.no++,pay:p.id,name:p.name,code,at:p.at,st:'make',mine:true,l:p.l});for(const l of p.l){const x=item(l.id);if(x&&x.st!=null)x.st=Math.max(0,x.st-l.q)}
- S.cart={};S.last=p.l.map(l=>[l.id,l.q]);ui.slot=null;ui.menu=false;ui.review=false;ui.ask=null;ui.log=[];pending=null;$('ov').hidden=true;commit();beep();down();toast('Paid. Open the Shop screen to see the order arrive.')}
+ S.cart={};S.last=p.l.map(l=>[l.id,l.q]);ui.slot=null;ui.menu=false;ui.review=false;ui.ask=null;ui.log=[];pending=null;$('ov').hidden=true;commit();beep();down();toast(SHOP?'Paid. Show your pickup code at the counter.':'Paid. Open the Shop screen to see the order arrive.')}
 function refund(o){o.st='refund';for(const l of o.l){const x=item(l.id);if(x&&x.st!=null)x.st+=l.q}commit()}
 function payBox(m=''){$('ov').innerHTML=`<div><h2>Pay ${rs(pending.t)}</h2><p>${e(m)||'In the real app, PhonePe or GPay opens here. Choose what should happen:'}</p><button class="p" data-a="payok">Payment works</button><button data-a="payslow">Paid, but the network drops</button><button data-a="payfail">Payment fails</button><button data-a="payx" style="border:0">Go back</button></div>`;$('ov').hidden=false;$('ov').querySelector('button').focus()}
 function still(){const l=lines(),same=S.open&&total()==pending.t&&l.length==pending.l.length&&l.every(a=>pending.l.some(b=>b.id==a.x.id&&b.q==a.q));if(!same){pending=null;$('ov').hidden=true;draw();toast('The price or stock just changed. Please check your order again.')}return same}
@@ -186,8 +186,10 @@ document.addEventListener('submit',v=>{v.preventDefault();if(v.target.id=='say')
 addEventListener('storage',v=>{if(v.key==KEY&&v.newValue){const n=S.orders.length;S=JSON.parse(v.newValue);if(S.orders.length>n)beep();draw()}});
 let held=0;addEventListener('pointerdown',()=>held=Date.now(),true);for(const k of['pointerup','pointercancel'])addEventListener(k,()=>setTimeout(()=>held=0,400),true);
 setInterval(()=>{if(Date.now()-held>5000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&ui.tab!='new')draw()},30000);
-const staff=()=>{if(!SHOP)return;const s=location.hash=='#staff';document.querySelector('nav').hidden=!s;$('t-new').hidden=true;document.documentElement.classList.toggle('one',!s);ui.tab=s?'shop':'buy';$('demo').innerHTML=(s?'':'<b class="zp">Powered by ZipPick</b> ')+'Test page. No real orders or payments. '+(SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'. ':'')+(s?'<a href="#">Customer view</a>':'<a href="#staff">Shop screen</a>')};
-addEventListener('hashchange',()=>{hush();staff();draw();scrollTo(0,0)});staff();
+if(SHOP){const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
+ document.querySelector('nav').hidden=true;document.documentElement.classList.add('one');ui.tab=s?'shop':'buy';
+ $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+'Test page. No real orders or payments. '+(s?'<a href="../">Open the customer page</a>':SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
+addEventListener('pageshow',v=>{if(v.persisted){S=load()||S;draw()}}); // coming back with the Back button
 const h=window.claude?.hot;h?.snapshot?.(()=>({ui}));
 const start=d=>{if(d?.ui)ui={...ui,...d.ui};draw()};draw();h?.ready?h.ready(start):0;
 (window.claude?.use?window.claude.use('downloads'):Promise.resolve({save({filename,data}){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}})).then(d=>{if(d){dl=d;const go=()=>Date.now()-held<5000?setTimeout(go,500):draw();go()}});

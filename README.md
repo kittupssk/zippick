@@ -10,9 +10,9 @@ Order ahead from a small shop and pick up without waiting. Customers order by ch
 |---|---|
 | Demo and shop setup | `https://kittupssk.github.io/zippick/` |
 | A shop, for customers | `https://kittupssk.github.io/zippick/sbbc` |
-| The same shop, for staff | `https://kittupssk.github.io/zippick/sbbc/#staff` |
+| The same shop, for staff | `https://kittupssk.github.io/zippick/sbbc/staff` |
 
-The staff page has no login yet, so anyone can open it.
+The customer page has no link to the staff page. This only prevents accidents: the staff page has no login yet, so anyone with the address can open it. Add a real login, checked by a server, before orders travel between phones.
 
 ## Add a shop
 

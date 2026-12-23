@@ -68,11 +68,11 @@ def main():
     page = (ROOT / "scripts/page.html").read_text("utf-8")
     ver = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("app.js", "app.css"))).hexdigest()[:8]
 
-    def render(title, desc, base, shop=None):
+    def render(title, desc, base, shop=None, staff=False):
         data = json.dumps(shop, ensure_ascii=False).replace("<", "\\u003c") if shop else ""
         out = page.replace("{{title}}", html.escape(title)).replace("{{description}}", html.escape(desc))
         out = out.replace("{{base}}", base).replace("{{v}}", ver)
-        return out.replace("{{shop}}", f"<script>window.SHOP={data}</script>\n{MARK}{shop['code']}.xlsx; edit that file, not this one -->\n" if shop else "")
+        return out.replace("{{shop}}", f"<script>window.SHOP={data}{';window.STAFF=true' if staff else ''}</script>\n{MARK}{shop['code']}.xlsx; edit that file, not this one -->\n" if shop else "")
 
     errors, shops = [], {}
     for f in sorted((ROOT / "shops").glob("*.xlsx")):
@@ -95,6 +95,8 @@ def main():
     for code, s in shops.items():
         (ROOT / code).mkdir(exist_ok=True)
         (ROOT / code / "index.html").write_text(render(f"{s['name']} | Order ahead", f"Order ahead from {s['name']} and pick up without waiting.", "../", s), "utf-8")
+        (ROOT / code / "staff").mkdir(exist_ok=True)
+        (ROOT / code / "staff/index.html").write_text(render(f"{s['name']} | Staff", f"Staff screen for {s['name']}.", "../../", s, True), "utf-8")
         print(f"{code}: {s['name']}, {len(s['menu'])} items")
 
 
