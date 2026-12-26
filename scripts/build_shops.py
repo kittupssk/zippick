@@ -4,7 +4,7 @@
 shops/sbbc.xlsx  ->  sbbc/index.html  ->  https://<user>.github.io/zippick/sbbc
 Run:  pip install openpyxl && python3 scripts/build_shops.py
 """
-import hashlib, html, json, pathlib, re, shutil, sys
+import datetime, hashlib, html, json, pathlib, re, shutil, sys
 from openpyxl import load_workbook
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -24,6 +24,35 @@ def number(v, low, high, default=None):
     return (int(n) if n == int(n) else n) if low <= n <= high else default
 
 
+def clock(v, label):
+    """Minutes after midnight, from an Excel time or text such as 5:30 PM."""
+    if isinstance(v, (datetime.time, datetime.datetime)):
+        return v.hour * 60 + v.minute
+    m = re.fullmatch(r"(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\.?", text(v).lower())
+    if not m or not 1 <= int(m[1]) <= 12 or int(m[2] or 0) > 59:
+        raise ValueError(f"{label} should look like 5:00 PM")
+    return (int(m[1]) % 12 + (12 if m[3] == "p" else 0)) * 60 + int(m[2] or 0)
+
+
+def whatsapp(find, live):
+    """Settings for a shop that takes its orders on WhatsApp, or None."""
+    if text(find("order by whatsapp")).lower() not in ("yes", "y", "true"):
+        return None
+    num = re.sub(r"\.0$", "", text(find("whatsapp number")))
+    num = re.sub(r"\D", "", num)
+    if len(num) == 10:
+        num = "91" + num
+    if num and not re.fullmatch(r"91[6-9]\d{9}", num):
+        raise ValueError("the WhatsApp number should have 10 digits")
+    if live and not num:
+        raise ValueError("a Live shop needs its WhatsApp number")
+    start, end = clock(find("opens at"), "Opens at"), clock(find("closes at"), "Closes at")
+    if end - start < 15:
+        raise ValueError("Closes at must be later than Opens at, on the same day")
+    return {"number": num, "open": start, "close": end, "window": 15, "notice": int(number(find("notice"), 0, 240, 20)),
+            "pay": text(find("payment note"))[:120] or "Pay at the stall when you collect."}
+
+
 def read_shop(path):
     wb = load_workbook(path, read_only=True, data_only=True)
     if not {"Shop", "Menu"} <= set(wb.sheetnames):
@@ -36,7 +65,7 @@ def read_shop(path):
     rows = list(wb["Menu"].iter_rows(values_only=True))
     head = [text(c).lower() for c in rows[0]] if rows else []
     col = lambda *w: next((i for i, h in enumerate(head) if any(x in h for x in w)), None)
-    ci, ct, cp, cm, cs, ca = col("item"), col("telugu"), col("price"), col("minute"), col("stock"), col("available")
+    ci, ct, cp, cm, cs, ca, cx = col("item"), col("telugu"), col("price"), col("minute"), col("stock"), col("available"), col("section")
     if ci is None or cp is None:
         raise ValueError("the Menu sheet needs Item and Price headings in row 1")
     menu, seen, bad = [], set(), []
@@ -51,15 +80,16 @@ def read_shop(path):
         seen.add(item.lower())
         stock = number(get(cs), 0, 100000)
         menu.append({"n": item, "te": text(get(ct))[:60], "p": price, "m": int(number(get(cm), 1, 120, 5)),
-                     "st": None if stock is None else int(stock), "off": text(get(ca)).lower() in ("no", "n", "false")})
+                     "st": None if stock is None else int(stock), "off": text(get(ca)).lower() in ("no", "n", "false"), "sec": text(get(cx))[:40]})
     if bad:  # stop, so that a wrong price is never quietly dropped
         raise ValueError("fix the name or price, or remove the duplicate: " + ", ".join(bad))
     if not menu:
         raise ValueError("the Menu sheet has no items")
     fssai = re.sub(r"\.0$", "", text(find("fssai")))
-    shop = {"code": path.stem, "name": name[:50], "area": text(find("area"))[:60], "fssai": fssai if re.fullmatch(r"\d{14}", fssai) else "",
+    live = text(find("status")).lower() == "live"
+    shop = {"live": live, "wa": whatsapp(find, live), "code": path.stem, "name": name[:50], "area": text(find("area"))[:60], "fssai": fssai if re.fullmatch(r"\d{14}", fssai) else "",
             "veg": text(find("vegetarian")).lower() in ("yes", "y", "true"), "plates": int(number(find("plates"), 1, 100, 4)),
-            "cap": int(number(find("orders"), 1, 100, 5)), "menu": menu}
+            "cap": int(number(find("most orders"), 1, 100, 5)), "menu": menu}
     shop["rev"] = hashlib.sha1(json.dumps(shop, sort_keys=True).encode()).hexdigest()[:10]
     return shop
 

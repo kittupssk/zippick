@@ -4,7 +4,7 @@ const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rs=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN'),tm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
 // name, Telugu, price, minutes, picture, on sample menu
 const CAT=[['Idli (4 pcs)','ఇడ్లీ',40,2,'idli',1],['Plain Dosa','ప్లెయిన్ దోశ',50,4,'dosa',1],['Masala Dosa','మసాలా దోశ',70,5,'masala',1],['Rawa Dosa','రవ్వ దోశ',75,7,'rawa',1],['Upma Dosa','ఉప్మా దోశ',80,6,'masala',1],['Puri (3 pcs)','పూరి',55,5,'puri',1],['Vada (2 pcs)','వడ',45,3,'vada',1],['Upma','ఉప్మా',40,2,'upma',1],['Pesarattu','పెసరట్టు',65,6,'pesar',1],['Filter Coffee','ఫిల్టర్ కాఫీ',25,2,'cup',1],['Tea','టీ',15,2,'cup',0],['Onion Dosa','ఉల్లి దోశ',65,5,'masala',0],['Set Dosa','సెట్ దోశ',60,5,'puri',0],['Uttapam','ఊతప్పం',70,7,'puri',0],['Pongal','పొంగల్',50,2,'upma',0],['Mysore Bonda','మైసూర్ బోండా',45,4,'puri',0]];
-const like=n=>{n=n.toLowerCase();const m=[['rawa','rawa'],['pesar','pesar'],['masala|onion|upma dosa','masala'],['dosa','dosa'],['idli|idly','idli'],['puri|poori|bonda|uttapam','puri'],['vada','vada'],['upma|pongal','upma'],['bajji|bujji|pakod|punugu','bajji'],['tea|coffee|chai','cup']];return(m.find(x=>new RegExp(x[0]).test(n))||[0,'plate'])[1]};
+const like=n=>{n=n.toLowerCase();const m=[['rawa','rawa'],['pesar','pesar'],['masala dosa|onion dosa|upma dosa','masala'],['dosa','dosa'],['idli|idly','idli'],['puri|poori|bonda|uttapam','puri'],['vada','vada'],['upma|pongal','upma'],['bajji|bujji|pakod|punugu','bajji'],['perugu|curd','curd'],['masala|chaat','chaat'],['tea|coffee|chai','cup']];return(m.find(x=>new RegExp(x[0]).test(n))||[0,'plate'])[1]};
 const teOf=n=>(CAT.find(c=>c[0].toLowerCase()===n.toLowerCase())||[])[1]||'';
 const food={
 idli:'<g fill="#fffdf6" stroke="#dccfb4" stroke-width="1.5"><ellipse cx="38" cy="39" rx="13" ry="10"/><ellipse cx="60" cy="38" rx="13" ry="10"/><ellipse cx="40" cy="57" rx="13" ry="10"/><ellipse cx="62" cy="56" rx="13" ry="10"/></g>',
@@ -16,17 +16,25 @@ vada:'<g fill="none" stroke="#a75a1a" stroke-width="11"><circle cx="38" cy="44" 
 upma:'<path d="M26 60q0-30 24-30t24 30q-24 12-48 0" fill="#f4dc9a"/><path d="m38 46 5 3m8-9 4 4m6 8 5-2m-20 8 5 1" stroke="#3c8a3a" stroke-width="3"/>',
 pesar:'<path d="M18 58 74 28q9 1 8 11L28 70q-10 0-10-12" fill="#789a35"/><path d="M18 58 74 28q4 0 6 4L24 63" fill="#a0bd55"/>',
 cup:'<path d="M34 30h32l-4 36H38Z" fill="#dfe4e8" stroke="#98a3ab"/><ellipse cx="50" cy="31" rx="16" ry="5" fill="#8a4a22"/><path d="M44 20q4-5 0-9m10 9q4-5 0-9" fill="none" stroke="#b9a08f" stroke-width="2"/>',
+chaat:'<path d="M22 44h56l-8 28q-20 8-40 0Z" fill="#b5642c"/><ellipse cx="50" cy="44" rx="28" ry="12" fill="#e9a94a"/><g fill="#c8452f"><circle cx="40" cy="42" r="3.500"/><circle cx="58" cy="46" r="3.500"/><circle cx="50" cy="38" r="3"/></g><path d="m34 46 6 2m8-1 5-4m9-2 5 3m-14 8 6-1" stroke="#3c8a3a" stroke-width="3"/>',
+curd:'<path d="M22 44h56l-8 28q-20 8-40 0Z" fill="#b5642c"/><ellipse cx="50" cy="44" rx="28" ry="12" fill="#fffdf6"/><g fill="#d9952f"><circle cx="42" cy="44" r="5"/><circle cx="57" cy="42" r="5"/></g><path d="m48 38 5 2m-3 10 6-1m8-6 4 2" stroke="#3c8a3a" stroke-width="3"/>',
 bajji:'<g stroke="#a85a12" stroke-width="1.5"><path d="M22 44q22-20 50-10 6 8-4 12-26 10-46-2" fill="#e9a02f"/><path d="M28 60q22-18 50-8 6 8-4 12-26 10-46-4" fill="#f3b84a"/></g><path d="m22 44-7-5m13 21-7-4" stroke="#3c8a3a" stroke-width="3"/>',
 plate:'<circle cx="50" cy="50" r="18" fill="#f3cf6a"/>'};
 const pic=k=>`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="52" r="46" fill="#aeb7bd"/><circle cx="50" cy="49" r="46" fill="#dde3e7"/><circle cx="50" cy="49" r="37" fill="#f3f6f7"/>${food[k]||food.plate}</svg>`;
 
-const mk=(id,n,p,m,st=null,te='',off=false)=>({id,n,te:te||teOf(n),p,m,st,off,k:like(n)});
+const mk=(id,n,p,m,st=null,te='',off=false,sec='')=>({id,n,te:te||teOf(n),p,m,st,off,sec,k:like(n)});
 // a real shop page starts from its own menu, with no sample orders
-const fromShop=()=>({menu:SHOP.menu.map((r,i)=>mk(i+1,r.n,r.p,r.m,r.st,r.te,r.off)),name:SHOP.name,plates:SHOP.plates,cap:SHOP.cap,veg:SHOP.veg,rev:SHOP.rev,nid:SHOP.menu.length+1});
+const fromShop=()=>({menu:SHOP.menu.map((r,i)=>mk(i+1,r.n,r.p,r.m,r.st,r.te,r.off,r.sec)),name:SHOP.name,plates:SHOP.plates,cap:SHOP.cap,veg:SHOP.veg,rev:SHOP.rev,nid:SHOP.menu.length+1});
 function seed(){if(SHOP)return{upi:'',open:true,extra:0,no:1,cart:{},last:[],orders:[],...fromShop()};const menu=CAT.filter(c=>c[5]).map((c,i)=>mk(i+1,c[0],c[2],c[3],c[0]=='Pesarattu'?6:null));const now=Date.now();
  const o=(no,name,code,l,at,st)=>({no,pay:'s'+no,name,code,at:now+at*MIN,st,mine:false,l:l.map(([id,q])=>{const x=menu.find(i=>i.id==id);return{id,n:x.n,q,p:x.p,m:x.m}})});
  return{veg:true,name:'Sri Balaji Tiffin Centre',upi:'',open:true,extra:0,plates:4,cap:5,menu,nid:50,no:14,cart:{},last:[[3,2],[10,1]],orders:[o(11,'Lakshmi','4821',[[1,2],[10,2]],2,'ready'),o(12,'Ravi','7306',[[3,2],[2,1]],8,'make'),o(13,'Farhan','1594',[[4,1],[6,2]],15,'make')]}}
 let S,ui={tab:'buy',sub:'orders',slot:null,menu:false,review:false,ask:null,lang:'en',log:[],name:'',way:'pick',draft:null,sname:'',code:'',paste:'',msg:''},undo=null,pending=null,dl=null;
+// WhatsApp shops: the page only writes the message; the shop confirms each order by replying
+const WA=SHOP?.wa||null,MINS=6e4,hm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}).toUpperCase();
+function windows(){const d=new Date();d.setHours(0,0,0,0);const step=WA.window*MINS,day=(n)=>{const b=new Date(d);b.setDate(b.getDate()+n);const at=m=>{const x=new Date(b);x.setHours(0,m,0,0);return+x},o=[];for(let t=at(WA.open),end=at(WA.close);t+step<=end;t+=step)if(t>=Date.now()+WA.notice*MINS)o.push(t);return o};
+ const a=day(0);return a.length||SHOP.live?a:day(1)} // a test page can be tried after closing time
+const span=t=>{const a=hm(t),b=hm(t+WA.window*MINS),x=a.split(' '),y=b.split(' ');return(x[1]==y[1]?x[0]:a)+'-'+b},isTom=t=>new Date(t).getDate()!=new Date().getDate();
+const mins=m=>hm(new Date().setHours(0,m,0,0)).replace(':00','');
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 S=load()||seed();
@@ -45,7 +53,7 @@ const NUM={a:1,an:1,one:1,won:1,two:2,to:2,too:2,three:3,tree:3,four:4,for:4,fiv
 const NW='(\\d+|'+Object.keys(NUM).sort((a,b)=>b.length-a.length).join('|')+')',nq=w=>+w||NUM[w];
 // speech recognisers often mishear food names, so both the menu and the message go through this
 const FIX=[[/\b(idly|idlis|idle|italy|iddli|itli|idlies)\b/g,'idli'],[/\b(poori|pooris|puris|poories)\b/g,'puri'],[/\b(dosas|dosai|dose|doses|those|dosha|dhosa)\b/g,'dosa'],[/\b(rava|ravva|rawa|lava)\b/g,'rawa'],[/\b(vadas|wada|wadas|vade|bada)\b/g,'vada'],[/\b(upama|oopma|uppma|opma)\b/g,'upma'],[/\b(pesara attu|pesaratu|pesarattu)\b/g,'pesarattu'],[/\b(masal|massala|masla)\b/g,'masala'],[/\bcoffees|kaapi|kapi\b/g,'coffee'],[/\b(bujji|bajji|bajjis|bhaji|bajii)\b/g,'bajji'],[/\b(mirchi|mirch|mirchy)\b/g,'mirchi'],
- [/\b(punugula|punugu|punuglu)\b/g,'punugulu'],[/\b(pakora|pakoras|pakodi|pakodas|pakodis)\b/g,'pakoda'],[/\b(alu|aaloo|allu)\b/g,'aloo'],[/బజ్జీ/g,'బజ్జి'],[/ఇడ్లీ/g,'ఇడ్లి'],[/దోస|దోసె|దోశె/g,'దోశ'],[/పూరీ/g,'పూరి'],[/మసాల(?!ా)/g,'మసాలా'],[/ప్లేన్|ప్లైన్/g,'ప్లెయిన్'],[/రవ్వ|రవా|రవ(?=\s)/g,'రవ్వ']];
+ [/\b(punugula|punugu|punuglu)\b/g,'punugulu'],[/\b(perugo|pergu|peruku|curd|dahi)\b/g,'perugu'],[/\b(cashew|cashews|khaju|kaaju)\b/g,'kaju'],[/\b(pudina|pudhina|puthina|mint)\b/g,'pudhina'],[/\b(vankaya|vankai|vankay|brinjal|baingan)\b/g,'vankaya'],[/\b(aratikaya|arati kaya|aratikai|raw banana|banana)\b/g,'aratikaya'],[/\b(maramaralu|muramuralu|maramarala|puffed rice)\b/g,'maramaralu'],[/\b(palli|pally|pallee|peanut|peanuts)\b/g,'palli'],[/\b(atukulu|atukula|poha)\b/g,'atukulu'],[/\bcorn\s?(flex|flakes|flake)\b/g,'corn flakes'],[/\beggs\b/g,'egg'],[/\btomatoes\b/g,'tomato'],[/\bsliced\b/g,'slice'],[/\b(potato|potatoes)\b/g,'aloo'],[/\b(chilli|chili|mirapakaya)\b/g,'mirchi'],[/\b(pakora|pakoras|pakodi|pakodas|pakodis)\b/g,'pakoda'],[/\b(alu|aaloo|allu)\b/g,'aloo'],[/బజ్జీ/g,'బజ్జి'],[/ఇడ్లీ/g,'ఇడ్లి'],[/దోస|దోసె|దోశె/g,'దోశ'],[/పూరీ/g,'పూరి'],[/మసాల(?!ా)/g,'మసాలా'],[/ప్లేన్|ప్లైన్/g,'ప్లెయిన్'],[/రవ్వ|రవా|రవ(?=\s)/g,'రవ్వ']];
 const norm=t=>FIX.reduce((s,[a,b])=>s.replace(a,b),String(t).toLowerCase().replace(/[,.&+!?;]/g,' ').replace(/\s+/g,' ')),short=n=>norm(n.replace(/\s*\(.*?\)/g,'')).trim(),esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const words=l=>l.map(x=>x.q+' '+x.n.replace(/\s*\(.*?\)/g,'')).join(', ');
 const me=t=>`<div class="b me">${e(t)}</div>`,bot=h=>`<div class="b">${h}</div>`;
@@ -57,22 +65,27 @@ function read(t){ // turns a typed or spoken message into changes to the order
  names.sort((a,b)=>b[0].length-a[0].length);
  for(const[n,x]of names){if(got.some(g=>g.x==x))continue;const m=s.match(new RegExp('(?:\\s'+NW+'\\s*(?:x|plates?|cups?|ప్లేట్లు|ప్లేట్)?\\s*(?:of\\s)?)?\\s?'+esc(n)+'(?:\\s(?:to|as)\\s(\\d+|\\w+))?'));
   if(m&&/\s/.test(s[m.index]+(s[s.indexOf(n,m.index)-1]||''))){const after=set&&m[2]&&nq(m[2]);s=s.slice(0,m.index)+' '+(m[2]&&!after?' '+m[2]:'')+' '+s.slice(m.index+m[0].length);got.push({x,q:after||(m[1]?nq(m[1]):1)})}}
- // a dish family on its own, such as just "dosa"
- let ask=null;for(const w of['dosa','దోశ','bajji','బజ్జి','idli']){const m=s.match(new RegExp('(?:\\s'+NW+'\\s*)?\\s?'+w));if(m&&!cut){const o=S.menu.filter(x=>can(x)&&(short(x.n)+' '+norm(x.te)).includes(w));if(o.length){ask={w,q:m[1]?nq(m[1]):1,ids:o.map(x=>x.id)};break}}}
+ // a word that is only part of a name, such as just "dosa" or "mirchi": offer what it could mean
+ let ask=null;const parts=x=>(short(x.n)+' '+norm(x.te)).split(' ').filter(w=>w.length>2),seen={};
+ for(const x of S.menu)if(can(x))for(const w of parts(x))(seen[w]=seen[w]||new Set).add(x.id);
+ for(const w of s.trim().split(' '))if(seen[w]&&(!ask||seen[w].size<ask.ids.length)){const m=s.match(new RegExp('\\s'+NW+'\\s+(?:(?:plates?|cups?)\\s+)?(?:of\\s+)?'+esc(w)));ask={w,q:m?nq(m[1]):1,ids:[...seen[w]]}}
+ if(ask&&cut){const inCart=ask.ids.filter(i=>S.cart[i]);ask=null;if(!got.length)inCart.forEach(i=>got.push({x:item(i),q:1}))}
+ if(ask&&ask.ids.length==1){got.push({x:item(ask.ids[0]),q:ask.q});ask=null}
  return{got,cut,set,ask,rest:s}}
 function put(x,q,few){const mx=Math.min(20,x.st??20);if(q>mx)few.push(`${mx} ${x.n}`);S.cart[x.id]=Math.min(q,mx)}
 function say(t,spoken){t=t.trim().slice(0,200);if(!t)return;const L=ui.log;L.push([1,t]);ui.ask=null;let back='';
  const r=m=>{L.push([0,m]);back+=m+' '};
  if(!S.open)r('Sorry, the shop is not taking orders right now.');
  else{const{got,cut,set,ask,rest}=read(t),n=lines().length,has=q=>q.test(rest);
-  const at=n&&!ui.review&&t.match(/(\d{1,2})[:.\s]?(\d{2})\b/),sl=at&&slots().find(s=>s.left>0&&new Date(s.t).getHours()%12==at[1]%12&&new Date(s.t).getMinutes()==+at[2]);
+  const at=n&&!ui.review&&t.match(/(\d{1,2})[:.\s]?(\d{2})\b/),sl=at&&(WA?windows().map(t=>({t,left:1})):slots()).find(s=>s.left>0&&new Date(s.t).getHours()%12==at[1]%12&&new Date(s.t).getMinutes()==+at[2]);
   if(got.length||ask){const no=[],few=[];for(const g of got){if(cut)delete S.cart[g.x.id];else if(!can(g.x))no.push(g.x.n);else put(g.x,(set?0:S.cart[g.x.id]||0)+g.q,few)}
-   ui.menu=false;ui.review=true;ui.slot=null;if(no.length)r(no.join(', ')+' is sold out today.');if(few.length)r('I can only do '+few.join(', ')+' in one order.');if(ask){ui.ask=ask;r(`Which ${ask.w} would you like?`)}}
+   ui.menu=false;ui.review=true;ui.slot=null;if(no.length)r(no.join(', ')+' is sold out today.');if(few.length)r('I can only do '+few.join(', ')+' in one order.');if(ask){ui.ask=ask;r(`Which ${ask.w[0].toUpperCase()+ask.w.slice(1)} item would you like?`)}}
   else if(sl){ui.slot=sl.t}
-  else if(n&&!ui.review&&has(/\b(soonest|now|asap|soon)\b|ఇప్పుడు/))ui.slot=0;
+  else if(n&&!ui.review&&has(/\b(soonest|now|asap|soon)\b|ఇప్పుడు/))ui.slot=WA?windows()[0]??null:0;
   else if(n&&ui.review&&has(/\b(yes|yeah|yep|ok|okay|correct|confirm|right|done)\b|\b(avunu|sare)\b|అవును|సరే|కరెక్ట్/)){ui.review=false;back='Order confirmed. When will you collect it?'}
+  else if(cut&&!/cancel|all|everything|clear/i.test(t)){ui.review=n>0;r('I could not tell what to remove. Please use the minus button.')}
   else if(cut||has(/clear|start again/)){S.cart={};ui.slot=null;ui.review=false;r('Your order is cleared. Nothing has been paid.')}
-  else if(has(/how long|time|wait|ready|ఎంత సేపు/))r(`About ${wait()} minutes if you order now.`);
+  else if(has(/how long|time|wait|ready|ఎంత సేపు/))r(WA?(windows()[0]?`The earliest pickup is ${span(windows()[0])}.`:'The shop is closed for today.'):`About ${wait()} minutes if you order now.`);
   else if(has(/same|again|usual|last/)&&usual().length){usual().forEach(l=>S.cart[l.x.id]=l.q);ui.review=true}
   else{ui.menu=true;r(has(/menu|list|price|what|మెనూ/)?'Here is the menu.':'I did not find that on the menu. Please pick from the list.')}}
  ui.log=L.slice(-8);commit();down();
@@ -98,27 +111,31 @@ function listen(){try{window.speechSynthesis?.cancel()}catch{}
   else if(err!='aborted')toast('I did not hear anything. Tap the microphone and try again.')};
  try{r.start()}catch{rec=null;vbox('');toast(NOVOICE,0,12000)}}
 
+const secs=()=>[...new Set(S.menu.map(x=>x.sec).filter(Boolean))];
 function vBuy(){
  const mine=S.orders.filter(o=>o.mine&&o.st!='done').slice(-3),L=lines(),U=usual(),H=[];
- const sl=slots();if(ui.slot&&!sl.some(s=>s.t==ui.slot&&s.left>0))ui.slot=null;
+ const sl=WA?windows().map(t=>({t,left:1})):slots();if(ui.slot&&!sl.some(s=>s.t==ui.slot&&s.left>0))ui.slot=null;
  for(const o of mine)H.push(me(words(o.l)),o.st=='refund'?`<div class="b"><b>Token ${o.no} is cancelled.</b> ${rs(sum(o))} goes back to your UPI account automatically (pretend refund).<div class="acts"><button data-a="hide" data-id="${o.no}">OK</button></div></div>`:
  `<div class="tick ${o.st=='ready'?'rdy':''}"><b>Token ${o.no}. ${o.st=='ready'?'Ready now, come and collect':'Paid. Being made for '+tm(o.at)}</b><span class="code">${o.code}</span><span>Show this pickup code at the counter</span>${o.st=='make'&&o.at-Date.now()>10*MIN?`<button data-a="cancel" data-id="${o.no}">Cancel and refund</button>`:''}</div>`);
  if(!S.open)return`<div class="chat">${H.join('')}${bot('Sorry, the shop is not taking orders right now. Please check again soon.')}</div>`;
+ if(WA&&!sl.length)return`<div class="chat">${bot(`Closed for today. Orders open again tomorrow for pickup from ${mins(WA.open)} to ${mins(WA.close)}.`)}</div>`;
+ if(WA&&S.sent)return`<div class="chat">${me(S.sent.text)}${bot('Did you press Send in WhatsApp? <b>Your order counts only when the shop replies OK.</b> '+e(WA.pay))}<div class="chips"><button class="p" data-a="wagain">Open WhatsApp again</button><button data-a="wnew">Start a new order</button></div></div>`;
  H.push(bot(mine.length?'Would you like anything else?':U.length?'Welcome! Same as last time?':'Welcome! What would you like today?'));
  if(U.length&&!mine.length)H.push(`<div class="b card"><div class="pics">${U.slice(0,3).map(l=>pic(l.x.k)).join('')}</div><div class="in"><b>${e(words(U.map(l=>({q:l.q,n:l.x.n}))))}</b><small>${rs(U.reduce((a,l)=>a+l.x.p*l.q,0))}</small></div><div class="acts"><button data-a="again">Order again</button><button data-a="menu">See menu</button></div></div>`);
  else H.push('<div class="chips"><button data-a="menu">See menu</button></div>');
  if(!ui.log.length&&!L.length)H.push('<div class="chips"><button class="p" data-a="mic">Speak your order</button></div>');
  ui.log.forEach(([m,t])=>H.push(m?me(t):bot(e(t))));
- if(ui.menu)H.push(`<div class="b card wide"><div class="in"><b>Menu</b> ${veg()}${S.menu.map(x=>{const q=S.cart[x.id]||0,ok=can(x);return`<div class="item ${ok?'':'off'}">${pic(x.k)}<div><b>${e(x.n)}</b>${x.te?`<div class="te" lang="te">${e(x.te)}</div>`:''}<small>${rs(x.p)}, ${!ok?'sold out':x.st!=null&&x.st<=10?`only ${x.st} left`:`about ${x.m} min`}</small></div>${!ok?'':q?`<div class="qty"><button data-a="q" data-id="${x.id}" data-d="-1" aria-label="One less ${e(x.n)}">−</button><b>${q}</b><button data-a="q" data-id="${x.id}" data-d="1" aria-label="One more ${e(x.n)}">+</button></div>`:`<button data-a="q" data-id="${x.id}" data-d="1" aria-label="Add ${e(x.n)}">Add</button>`}</div>`}).join('')}</div></div>`);
+ if(ui.menu)H.push(`<div class="b card wide"><div class="in"><b>Menu</b> ${veg()}${secs().length>1?`<div class="chips">${secs().map((c,i)=>`<button data-a="jump" data-i="${i}">${e(c)}</button>`).join('')}</div>`:''}${S.menu.map((x,i)=>{const q=S.cart[x.id]||0,ok=can(x);return(x.sec&&x.sec!=S.menu[i-1]?.sec?`<h3 class="sec-h" id="sec${secs().indexOf(x.sec)}">${e(x.sec)}</h3>`:'')+`<div class="item ${ok?'':'off'}">${pic(x.k)}<div><b>${e(x.n)}</b>${x.te?`<div class="te" lang="te">${e(x.te)}</div>`:''}<small>${rs(x.p)}, ${!ok?'sold out':x.st!=null&&x.st<=10?`only ${x.st} left`:WA?'available':`about ${x.m} min`}</small></div>${!ok?'':q?`<div class="qty"><button data-a="q" data-id="${x.id}" data-d="-1" aria-label="One less ${e(x.n)}">−</button><b>${q}</b><button data-a="q" data-id="${x.id}" data-d="1" aria-label="One more ${e(x.n)}">+</button></div>`:`<button data-a="q" data-id="${x.id}" data-d="1" aria-label="Add ${e(x.n)}">Add</button>`}</div>`}).join('')}</div></div>`);
  if(ui.ask)H.push(`<div class="chips">${ui.ask.ids.map(i=>item(i)).filter(can).map(x=>`<button data-a="which" data-id="${x.id}">${e(x.n)}, ${rs(x.p)}</button>`).join('')}</div>`);
  if(L.length&&ui.review&&!ui.menu)H.push(`<div class="b card wide"><div class="in"><b>Is this right?</b>${L.map(l=>`<div class="rev"><span>${e(l.x.n)}<small>${rs(l.x.p*l.q)}</small></span><div class="qty"><button data-a="q" data-id="${l.x.id}" data-d="-1" aria-label="One less ${e(l.x.n)}">−</button><b>${l.q}</b><button data-a="q" data-id="${l.x.id}" data-d="1" aria-label="One more ${e(l.x.n)}">+</button></div></div>`).join('')}<div class="tot"><span>Total</span><span>${rs(total())}</span></div><button class="p" data-a="yes">Yes, that's right</button></div><div class="acts"><button data-a="mic">Speak a change</button><button data-a="menu">Pick from menu</button></div></div>`);
- if(L.length&&!ui.menu&&!ui.review){H.push(me(words(L.map(l=>({q:l.q,n:l.x.n})))),bot(`That is <b>${rs(total())}</b>. When will you collect it?`),
+ if(L.length&&!ui.menu&&!ui.review){H.push(me(words(L.map(l=>({q:l.q,n:l.x.n})))),bot(`That is <b>${rs(total())}</b>. When will you collect it${WA&&isTom(sl[0].t)?' tomorrow':''}?`),
+  WA?`<div class="slots wa">${sl.slice(0,ui.more?99:8).map(s=>`<button data-a="slot" data-t="${s.t}" aria-pressed="${ui.slot==s.t}">${span(s.t)}</button>`).join('')}</div>${sl.length>8&&!ui.more?'<div class="chips"><button data-a="more">Later times</button></div>':''}`:
   `<div class="slots"><button data-a="slot" data-t="0" aria-pressed="${ui.slot===0}">${tm(Date.now()+wait()*MIN)}<small>Soonest</small></button>${sl.slice(0,5).map(s=>`<button data-a="slot" data-t="${s.t}" aria-pressed="${ui.slot==s.t}" ${s.left<1?'disabled':''}>${tm(s.t)}<small>${s.left<1?'Full':s.left+' places'}</small></button>`).join('')}</div>`,
   `<div class="chips"><button data-a="edit">Change my order</button></div>`);
-  if(ui.slot!=null)H.push(me(ui.slot?tm(ui.slot):'As soon as possible'),`<div class="b card wide"><div class="in"><label for="cname">What name should I put on the token?<input id="cname" maxlength="40" autocomplete="given-name" value="${e(ui.name)}"></label><button class="p" data-a="pay">Pay ${rs(total())} with UPI</button><small>Paid now, so you only collect at the counter.</small></div></div>`)}
+  if(ui.slot!=null)H.push(me(WA?span(ui.slot):ui.slot?tm(ui.slot):'As soon as possible'),WA?`<div class="b card wide"><div class="in"><label for="cname">Your name<input id="cname" maxlength="40" autocomplete="given-name" value="${e(ui.name)}"></label><button class="p" data-a="wsend">Send order on WhatsApp</button><small>WhatsApp opens with your order typed. Press Send there. ${e(WA.pay)}</small></div></div>`:`<div class="b card wide"><div class="in"><label for="cname">What name should I put on the token?<input id="cname" maxlength="40" autocomplete="given-name" value="${e(ui.name)}"></label><button class="p" data-a="pay">Pay ${rs(total())} with UPI</button><small>Paid now, so you only collect at the counter.</small></div></div>`)}
  return`<div class="chat">${H.join('')}</div>`}
 
-function vShop(){const live=S.orders.filter(o=>o.st=='make').sort((a,b)=>a.at-b.at),rdy=S.orders.filter(o=>o.st=='ready'),paid=S.orders.filter(o=>o.st!='refund'),ck={};live.forEach(o=>o.l.forEach(l=>ck[l.n]=(ck[l.n]||0)+l.q));
+function vShop(){if(WA)return`<div class="box" style="max-width:560px"><h2>Orders come on WhatsApp</h2><p>Each message starts with the pickup time. Reply <b>OK</b> to accept, or suggest another time. An order counts only after your reply.</p><p>To change prices or mark an item as not available, edit <b>shops/${SHOP.code}.xlsx</b> on GitHub.</p></div>`;const live=S.orders.filter(o=>o.st=='make').sort((a,b)=>a.at-b.at),rdy=S.orders.filter(o=>o.st=='ready'),paid=S.orders.filter(o=>o.st!='refund'),ck={};live.forEach(o=>o.l.forEach(l=>ck[l.n]=(ck[l.n]||0)+l.q));
  const sub=`<div class="sub">${[['orders','Orders'],['menu','Menu and prices'],['set','Shop settings']].map(([k,n])=>`<button data-a="sub" data-k="${k}" aria-pressed="${ui.sub==k}">${n}</button>`).join('')}</div>`;
  const ctl=`<div class="box" style="margin-bottom:22px"><div class="row sp"><h3>${S.open?'Taking orders':'Orders paused'}</h3><button class="${S.open?'':'p'}" data-a="open">${S.open?'Pause orders':'Start taking orders'}</button></div><div class="row"><span>Kitchen is busy? Add wait time:</span>${[0,5,10,20].map(n=>`<button data-a="extra" data-n="${n}" ${S.extra==n?'class="p"':''} aria-pressed="${S.extra==n}">${n?'+'+n+' min':'None'}</button>`).join('')}</div></div>`;
  if(ui.sub=='orders')return sub+ctl+`<div class="nums"><div><b>${live.length}</b>to make</div><div><b>${rdy.length}</b>waiting for pickup</div><div><b>${rs(paid.reduce((a,o)=>a+sum(o),0))}</b>paid in ${paid.length} orders</div></div>
@@ -137,11 +154,11 @@ function vNew(){const W=[['pick','Tick a ready menu'],['paste','Paste a list'],[
  const D=ui.draft,c=codeOf(ui.code||ui.sname);
  return`<div class="sec"><h2>Set up a shop on ZipPick</h2><div class="pick" style="max-width:700px"><label for="sname">Shop name<input id="sname" maxlength="50" value="${e(ui.sname)}"></label><label for="scode">Short name for the web address<input id="scode" maxlength="20" autocapitalize="off" value="${e(ui.code)}" placeholder="${e(codeOf(ui.sname))}"></label></div><p class="s">The shop's address will be <b id="addr">${e(ROOT+c)}</b></p></div><div class="sec"><h2>Add the menu</h2><div class="sub" style="margin:0">${W.map(([k,n])=>`<button data-a="way" data-k="${k}" aria-pressed="${ui.way==k}">${n}</button>`).join('')}</div>${b}<p class="err" role="alert">${e(ui.msg)}</p></div>${D?`<div class="box" id="chk"><h2>${D.ok.length} items ready</h2>${D.bad.length?`<p class="err">Skipped, please fix: ${D.bad.map(e).join('; ')}</p>`:''}<div class="pick">${D.ok.map(x=>`<span class="row sp"><span>${e(x.n)}</span><b>${rs(x.p)}</b></span>`).join('')}</div><button class="p" data-a="shopfile" ${D.ok.length?'':'disabled'}>Download the shop file</button><small>Add this Excel file to the shops folder on GitHub. The shop opens at its address a few minutes later.</small><button data-a="launch" ${D.ok.length?'':'disabled'}>Try it here first</button></div>`:''}`}
 
-function draw(){$('shop').textContent=S.name;$('state').textContent=S.open?`Open. Ready in about ${wait()} minutes`:'Not taking orders right now';
+function draw(){$('shop').textContent=S.name;$('state').textContent=WA?`Pickup from ${mins(WA.open)} to ${mins(WA.close)}`:S.open?`Open. Ready in about ${wait()} minutes`:'Not taking orders right now';
  for(const k of['buy','shop','new'])$('t-'+k).setAttribute('aria-current',ui.tab==k);
  const f=document.activeElement?.id,main=$('main');main.innerHTML=ui.tab=='buy'?vBuy():ui.tab=='shop'?vShop():vNew();if(f&&main.querySelector('#'+CSS.escape(f)))$(f).focus();
  const n=lines().reduce((a,l)=>a+l.q,0);ui.n=n;bar();$('sum').textContent=`${n} item${n>1?'s':''}, ${rs(total())}. Done choosing`}
-const bar=()=>{$('bar').hidden=!(ui.tab=='buy'&&S.open);$('sum').hidden=!(ui.menu&&ui.n)};
+const bar=()=>{$('bar').hidden=!(ui.tab=='buy'&&S.open)||!!(WA&&(S.sent||!windows().length));$('sum').hidden=!(ui.menu&&ui.n)};
 const commit=()=>{save();draw()};
 const num=v=>{v=String(v??'').replace(/[₹,\s]|rs\.?|\/-/gi,'');return v===''||isNaN(v)?NaN:+v};
 const okP=p=>p>0&&p<=10000;
@@ -158,7 +175,11 @@ function payBox(m=''){$('ov').innerHTML=`<div><h2>Pay ${rs(pending.t)}</h2><p>${
 function still(){const l=lines(),same=S.open&&total()==pending.t&&l.length==pending.l.length&&l.every(a=>pending.l.some(b=>b.id==a.x.id&&b.q==a.q));if(!same){pending=null;$('ov').hidden=true;draw();toast('The price or stock just changed. Please check your order again.')}return same}
 const fi=document.createElement('input');fi.type='file';fi.accept='.xlsx,.xls,.csv';let fm;
 fi.onchange=async()=>{const f=fi.files[0];fi.value='';if(!f)return;ui.msg='';try{if(f.size>2e6)throw 0;await lib();const D=sheet(await f.arrayBuffer());if(fm=='new')ui.draft=D;else{undo=JSON.stringify(S);let a=0,u=0;for(const r of D.ok){const x=S.menu.find(x=>x.n.toLowerCase()==r.n.toLowerCase());if(x){x.p=r.p;x.m=r.m;x.st=r.st;u++}else{S.menu.push(mk(S.nid++,r.n,r.p,r.m,r.st));a++}}ui.msg=D.bad.length?'Skipped: '+D.bad.join('; '):'';save();toast(`${u} items updated, ${a} added.`,1)}}catch{ui.msg='Could not read that file. It needs a row with the headings Item and Price.'}draw()};
+function waText(){return`${isTom(ui.slot)?'Tomorrow ':''}${span(ui.slot)}: ${words(lines().map(l=>({q:l.q,n:l.x.n})))}. ${ui.name.trim()}\nTotal ${rs(total())}${SHOP.live?'':' (test order)'}`}
+const waOpen=t=>{const u='https://wa.me/'+WA.number+'?text='+encodeURIComponent(t);if(!window.open(u,'_blank'))location.href=u};
 const A={
+ more(){ui.more=true;draw()},jump(d){$('sec'+d.i).scrollIntoView({block:'start'})},wagain(){waOpen(S.sent.text)},wnew(){S.sent=null;S.cart={};ui.slot=null;ui.more=false;ui.log=[];commit();scrollTo(0,0)},
+ wsend(){if(!ui.name.trim()){$('cname').focus();return toast('Please add your name for the order.')}if(!windows().includes(ui.slot)){ui.slot=null;draw();return toast('That time has passed. Please choose another.')}const t=waText();S.sent={text:t};S.last=lines().map(l=>[l.x.id,l.q]);waOpen(t);ui.menu=false;ui.review=false;commit();scrollTo(0,0)},
  q(d){const x=item(d.id),q=(S.cart[d.id]||0)+ +d.d;if(x.st!=null&&q>x.st)return toast(`Only ${x.st} left.`);if(q>20)return toast('For more than 20, please call the shop.');if(q<1)delete S.cart[d.id];else S.cart[d.id]=q;commit()},
  slot(d){ui.slot=+d.t;draw();down()},mic(){listen()},lang(d){ui.lang=d.k;listen()},hush(){hush()},stopv(){try{rec?.stop()}catch{hush()}},yes(){ui.review=false;ui.ask=null;draw();down()},edit(){ui.review=true;ui.slot=null;draw();down()},which(d){const f=[],x=item(d.id);put(x,(S.cart[x.id]||0)+(ui.ask?.q||1),f);ui.ask=null;ui.review=true;if(f.length)toast('I can only do '+f[0]+'.');commit();down()},again(){ui.review=false;usual().forEach(l=>S.cart[l.x.id]=l.q);ui.menu=false;commit();down()},menu(){ui.menu=true;draw();document.querySelector('.item')?.closest('.card').scrollIntoView({block:'start'})},done(){ui.menu=false;ui.review=false;draw();down()},
  pay(){const n=ui.name.trim();if(!n){$('cname').focus();return toast('Please add your name for the token.')}pending={id:String(Date.now())+Math.random(),t:total(),name:n,at:ui.slot||Date.now()+wait()*MIN,l:lines().map(l=>({id:l.x.id,n:l.x.n,q:l.q,p:l.x.p,m:l.x.m}))};payBox()},
@@ -173,7 +194,7 @@ const A={
  fromticks(){ui.draft=check(CAT.map((c,i)=>$('c'+i).checked?{n:c[0],p:$('r'+i).value,m:c[3]}:{}));draw();$('chk').scrollIntoView({block:'nearest'})},
  frompaste(){ui.draft=parse(ui.paste);draw();$('chk').scrollIntoView({block:'nearest'})},
  launch(){const n=ui.sname.trim();if(!n){ui.msg='';$('sname').focus();return toast('Please enter the shop name.')}undo=JSON.stringify(S);const D=ui.draft.ok;S={...seed(),name:n,veg:false,menu:D.map((r,i)=>mk(i+1,r.n,r.p,r.m,r.st)),nid:D.length+1,orders:[],last:[],no:1};ui.slot=null;ui.log=[];ui.menu=false;ui.review=false;ui.ask=null;ui.draft=null;ui.ticks=null;ui.tab='buy';commit();scrollTo(0,0);toast(n+' is open.',1)},
- shopfile(){const n=ui.sname.trim(),c=codeOf(ui.code||n);if(!n){$('sname').focus();return toast('Please enter the shop name.')}if(!okCode(c)){$('scode').focus();return toast('Use 2 to 20 letters or numbers for the short name.')}out(c+'.xlsx',[['Item','Telugu name','Price','Minutes','Stock','Available'],...ui.draft.ok.map(r=>[r.n,teOf(r.n),r.p,r.m,r.st??'','Yes'])],[['Shop name',n],['Short name for web address',c],['Area',''],['FSSAI number',''],['Vegetarian only (Yes or No)','No'],['Plates made at one time',4],['Most orders in 15 minutes',5]])},
+ shopfile(){const n=ui.sname.trim(),c=codeOf(ui.code||n);if(!n){$('sname').focus();return toast('Please enter the shop name.')}if(!okCode(c)){$('scode').focus();return toast('Use 2 to 20 letters or numbers for the short name.')}out(c+'.xlsx',[['Item','Telugu name','Price','Minutes','Stock','Available','Section'],...ui.draft.ok.map(r=>[r.n,teOf(r.n),r.p,r.m,r.st??'','Yes',''])],[['Shop name',n],['Short name for web address',c],['Area',''],['FSSAI number',''],['Vegetarian only (Yes or No)','No'],['Plates made at one time',4],['Most orders in 15 minutes',5],['Order by WhatsApp (Yes or No)','Yes'],['WhatsApp number',''],['Opens at','5:00 PM'],['Closes at','10:00 PM'],['Notice needed in minutes',20],['Payment note','Pay at the stall when you collect.'],['Status (Test or Live)','Test']])},
  dltpl(){out('Tiffin menu.xlsx',[['Item','Price','Minutes','Stock'],['Idli',40,2,''],['Masala Dosa',70,5,'']])},dlmenu(){out('Menu.xlsx',[['Item','Price','Minutes','Stock'],...S.menu.map(x=>[x.n,x.p,x.m,x.st??''])])}};
 document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset)});
 for(const k of['buy','shop','new'])$('t-'+k).onclick=()=>{hush();ui.tab=k;ui.msg='';$('toast').hidden=true;draw();if(k=='buy'&&(ui.log.length||lines().length)&&!ui.menu)down();else scrollTo(0,0)};
@@ -186,9 +207,9 @@ document.addEventListener('submit',v=>{v.preventDefault();if(v.target.id=='say')
 addEventListener('storage',v=>{if(v.key==KEY&&v.newValue){const n=S.orders.length;S=JSON.parse(v.newValue);if(S.orders.length>n)beep();draw()}});
 let held=0;addEventListener('pointerdown',()=>held=Date.now(),true);for(const k of['pointerup','pointercancel'])addEventListener(k,()=>setTimeout(()=>held=0,400),true);
 setInterval(()=>{if(Date.now()-held>5000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&ui.tab!='new')draw()},30000);
-if(SHOP){const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
+if(SHOP){$('logo').innerHTML=`<circle cx="24" cy="24" r="24" fill="#5a2ea6"/><text x="24" y="32" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${e(SHOP.name[0])}</text>`;const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
  document.querySelector('nav').hidden=true;document.documentElement.classList.add('one');ui.tab=s?'shop':'buy';
- $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+'Test page. No real orders or payments. '+(s?'<a href="../">Open the customer page</a>':SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
+ $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+(SHOP.live?'':'Test page. No real orders or payments. ')+(s?'<a href="../">Open the customer page</a>':SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
 addEventListener('pageshow',v=>{if(v.persisted){S=load()||S;draw()}}); // coming back with the Back button
 const h=window.claude?.hot;h?.snapshot?.(()=>({ui}));
 const start=d=>{if(d?.ui)ui={...ui,...d.ui};draw()};draw();h?.ready?h.ready(start):0;

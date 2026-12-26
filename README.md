@@ -28,9 +28,18 @@ Edit the shop's Excel file and upload it again with the same name. If a price is
 
 To remove a shop, delete its Excel file.
 
+## Take orders on WhatsApp
+
+In the Shop sheet, set **Order by WhatsApp** to Yes and fill in the hours, notice and number. Customers choose a 15-minute pickup window and the order opens in WhatsApp, ready to send. It counts only when the shop replies.
+
+- With no number, WhatsApp asks who to send it to, which is useful for testing.
+- **Status** is Test until the owner agrees to go live. Live needs a number and removes the test label.
+- The page cannot count orders per window, so the shop controls that by its replies.
+- In the Menu sheet, **Section** groups items under headings.
+
 ## Keep out of this repo
 
-It is public. Do not add UPI IDs, phone numbers, bank details or customer data.
+It is public. Do not add UPI IDs, bank details, personal phone numbers or customer data. Add a shop's WhatsApp number only if the owner agrees to make it public.
 
 ## Build it yourself
 

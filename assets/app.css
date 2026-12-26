@@ -52,3 +52,5 @@ main{padding-bottom:170px}
 #ov{position:fixed;inset:0;background:#190f27b8;display:grid;place-items:center;padding:16px;z-index:9}#ov>div{background:var(--card);border-radius:16px;padding:22px;width:min(400px,100%);display:grid;gap:12px}
 #toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:10;width:max-content;max-width:92vw;pointer-events:none}#toast button{pointer-events:auto}#toast button{border:0;color:inherit;text-decoration:underline;min-height:30px}
 .one header{top:0}.demo a{color:var(--red);font-weight:600;display:inline-block;padding:6px 0}#addr{overflow-wrap:anywhere;color:var(--red)}
+.sec-h{padding-top:18px;color:var(--red)}.slots.wa{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.b.me{white-space:pre-line}
+.card .chips button{background:var(--bg)}
