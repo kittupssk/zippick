@@ -27,6 +27,8 @@ if(!P){ok('staff page asks for sign-in',await see(staff,'Staff sign-in'));await 
  await staff.evaluate(async()=>{await ZP.store.signOut();await ZP.store.testSignIn('owner@example.com')})}
 ok('staff see the shop is not open yet',await see(staff,'Not open yet'));await snap(staff,'s0');
 await tap(staff,'Start taking orders');ok('staff open the shop',await see(staff,'Taking orders'));
+const playing=k=>staff.waitForFunction(k=>ZP.snd[k]&&!ZP.snd[k].paused,k,{timeout:8000}).then(()=>true,()=>false),silent=k=>staff.waitForFunction(k=>ZP.snd[k].paused,k,{timeout:8000}).then(()=>true,()=>false);
+ok('the page keeps itself awake with a quiet sound',await playing('quiet'));ok('it does not ring yet',await silent('ring'));
 ok('customer sees it open without reloading',await see(cust,/What would you like/));
 const order=async(p,text,name,ph,k=0)=>{await p.fill('#msg',text);await p.press('#msg','Enter');await tap(p,"Yes, that's right");const s=p.locator('.slots button:not([disabled])').nth(k),t=await s.innerText();await s.click();if(name!=null)await p.fill('#cname',name);if(ph!=null)await p.fill('#cphone',ph);return t};
 await order(cust,'2 mirchi bajji and 1 egg bajji','','');await tap(cust,'Place order');ok('name is required',await see(cust,/add your name/));
@@ -38,7 +40,7 @@ ok('a double tap made one order',await staff.locator('.ord').count()==1);
 const card=()=>staff.locator('.ord').first();const txt=await card().innerText();
 ok('name is shown as plain text',txt.includes('<b>Asha</b>'));ok('items and total are right',/2 Mirchi Bajji/.test(txt)&&/1 Egg Bajji/.test(txt)&&/₹150/.test(txt));ok('no price warning',!/check before/.test(txt));ok('customer is marked new',/New customer/.test(txt));
 ok('phone number is shown, with no call button',/Phone: 9876543210/.test(txt)&&await card().locator('a').count()==0);await snap(staff,'s1');
-await tap(staff,'Accept');ok('customer sees it accepted',await see(cust,/Accepted\. Collect/));await snap(cust,'c3');
+ok('the phone rings for a new order',await playing('ring'));await tap(staff,'Accept');ok('ringing stops after Accept',await silent('ring'));ok('and it keeps waiting for the next one',await playing('quiet'));ok('customer sees it accepted',await see(cust,/Accepted\. Collect/));await snap(cust,'c3');
 await tap(cust,'I have arrived');ok('staff see the customer has arrived',await see(staff,'At the stall now'));
 await cust.reload();ok('order is still there after a reload',await see(cust,/Accepted\. Collect/));
 await tap(staff,'Ready');ok('customer sees it is ready',await see(cust,/Ready now/));ok('a ready order has no Cancel button',await cust.getByRole('button',{name:'Cancel order'}).count()==0);await snap(cust,'c4');
@@ -61,6 +63,7 @@ if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like
  await cc.setOffline(false);await c2.waitForTimeout(3000);await tap(c2,'Place order');await c2.waitForFunction(()=>document.querySelectorAll('.tick,.b .acts').length>=2,null,{timeout:30000});await staff.waitForTimeout(1500);
  const all=await staff.evaluate(()=>ZP.list.filter(o=>o.name=='Ravi').length);ok('trying again does not order twice',all==2);
  ok('customer 2 cannot read customer 1\'s order',await c2.evaluate(()=>new Promise(r=>{const un=ZP.store.watchOrder(ZP.shop.day+'-1',o=>r(o===null))})))}
+await staff.reload();await see(staff,'Taking orders');if(await staff.getByText('Sound is off').count()){ok('after a reload it warns that sound is off',true);await tap(staff,'Turn on the sound')}ok('sound works again after a reload',await playing('quiet'));
 await tap(staff,'Pause new orders');ok('customer sees the pause',await see(cust,/paused new orders/));
 for(const w of[320,390]){for(const[p,m]of[[cust,'customer'],[staff,'staff']]){await p.setViewportSize({width:w,height:800});ok(`${m} page fits ${w} px`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}}
 ok('no page errors '+errs.join(' | '),!errs.length);
