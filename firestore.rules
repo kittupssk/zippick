@@ -49,6 +49,13 @@ service cloud.firestore {
         allow update: if shape() && (request.resource.data.n == resource.data.n ? cancelled() : placed(resource.data));
       }
 
+      // One day in numbers, with no customer details. Only staff see it.
+      match /summary/{day} {
+        allow read: if isStaff();
+        allow create, update: if isStaff() && request.resource.data.day == day
+          && request.resource.data.keys().hasOnly(['day', 'orders', 'collected', 'missed', 'cancelled', 'declined', 'open', 'sales', 'busy', 'items', 'accept', 'wait']);
+      }
+
       match /orders/{id} {
         function pickup(o) {
           return timestamp.date(int(o.day.split('-')[0]), int(o.day.split('-')[1]), int(o.day.split('-')[2]))
@@ -69,6 +76,14 @@ service cloud.firestore {
             && pickup(o) > request.time;
         }
         function changed(names) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names); }
+        // Times come from Google's clock. A step can set its own time; undoing a step can remove it.
+        function timed(step, before) {
+          let t = request.resource.data.get('t', {});
+          let was = resource.data.get('t', {});
+          return t.diff(was).affectedKeys().hasOnly([step, before])
+            && (t.get(step, null) == was.get(step, null) || t.get(step, null) == request.time)
+            && (step == before || t.get(before, null) == null || t.get(before, null) == was.get(before, null));
+        }
         // A customer sees only their own orders.
         allow read: if request.auth != null && resource.data.uid == request.auth.uid;
         allow read, delete: if isStaff();
@@ -78,12 +93,12 @@ service cloud.firestore {
           && getAfter(dayPath(request.resource.data.day)).data.n == request.resource.data.no;
         // The customer can say "I have arrived", or cancel before it is ready.
         allow update: if request.auth != null && resource.data.uid == request.auth.uid
-          && ((changed(['here']) && request.resource.data.here == true && resource.data.st in ['new', 'ok', 'ready'])
+          && ((changed(['here', 't']) && request.resource.data.here == true && timed('here', 'here') && resource.data.st in ['new', 'ok', 'ready'])
             || (changed(['st']) && request.resource.data.st == 'cancelled' && resource.data.st in ['new', 'ok']
               && getAfter(dayPath(resource.data.day)).data.last == id
               && getAfter(dayPath(resource.data.day)).data.s[string(resource.data.slot)] == get(dayPath(resource.data.day)).data.s[string(resource.data.slot)] - 1));
         // Staff change only the status, never the name, phone or items.
-        allow update: if isStaff() && changed(['st'])
+        allow update: if isStaff() && changed(['st', 't']) && timed(request.resource.data.st, resource.data.st)
           && request.resource.data.st in ['new', 'ok', 'ready', 'done', 'missed', 'declined'];
       }
     }

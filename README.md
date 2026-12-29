@@ -37,7 +37,7 @@ In the Shop sheet, set **Orders arrive on** to ZipPick and fill in the hours, no
 - `src/live.js` is bundled into `assets/live.js` with `npm run build`.
 - Every push runs `tests/` against the Firebase emulator. See the Actions tab.
 - Staff can install their page as an app from the button at the bottom of the Orders screen. Customers are not asked to install anything.
-- Orders older than 30 days are deleted when staff open their page.
+- Each finished day is saved as a summary with no customer details. Orders older than 30 days are then deleted. Both happen when staff open their page.
 
 ## Take orders on WhatsApp
 

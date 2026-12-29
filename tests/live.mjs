@@ -46,7 +46,7 @@ await cust.reload();ok('order is still there after a reload',await see(cust,/Acc
 await tap(staff,'Ready');ok('customer sees it is ready',await see(cust,/Ready now/));ok('a ready order has no Cancel button',await cust.getByRole('button',{name:'Cancel order'}).count()==0);await snap(cust,'c4');
 await tap(staff,'Collected');ok('customer sees it collected',await see(cust,/Collected\. Thank you/));await tap(staff,'Undo');ok('staff can undo a wrong tap',await see(cust,/Ready now/));await tap(staff,'Collected');await see(cust,/Collected\. Thank you/);
 await tap(cust,'OK');
-await tap(staff,'Menu and prices');await staff.getByRole('button',{name:'Sold out'}).nth(0).click();ok('sold out reaches the customer',await(async()=>{await tap(cust,'See menu');return see(cust,/sold out/)})());
+await tap(staff,'Menu');await staff.getByRole('button',{name:'Sold out'}).nth(0).click();ok('sold out reaches the customer',await(async()=>{await tap(cust,'See menu');return see(cust,/sold out/)})());
 const pr=staff.locator('[data-lp]').nth(1);await pr.fill('58');await pr.press('Tab');ok('new price reaches the customer',await see(cust,/₹58/));await snap(staff,'s2');
 await pr.fill('-4');await pr.press('Tab');ok('a wrong price is refused',await see(staff,/not valid/));await staff.getByRole('button',{name:/^Orders/}).click();
 if(await cust.locator('#sum').isVisible())await cust.click('#sum');
@@ -63,8 +63,23 @@ if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like
  await cc.setOffline(false);await c2.waitForTimeout(3000);await tap(c2,'Place order');await c2.waitForFunction(()=>document.querySelectorAll('.tick,.b .acts').length>=2,null,{timeout:30000});await staff.waitForTimeout(1500);
  const all=await staff.evaluate(()=>ZP.list.filter(o=>o.name=='Ravi').length);ok('trying again does not order twice',all==2);
  ok('customer 2 cannot read customer 1\'s order',await c2.evaluate(()=>new Promise(r=>{const un=ZP.store.watchOrder(ZP.shop.day+'-1',o=>r(o===null))})))}
+// two finished days: yesterday, and one old enough to be deleted
+const back=k=>new Date(Date.now()+330*6e4-k*864e5+(P?at-realNow():0)).toISOString().slice(0,10),Y=back(1),OLD=back(40);
+const old=(day,no,st,total,mins)=>({id:day+'-'+no,no,day,st,total,slot:1140,name:'Old Customer',phone:'9000000001',l:JSON.stringify([{n:'Egg Bajji',q:2,p:50}]),key:'o'+no,uid:'z',here:true,made:Date.parse(day+'T12:00:00Z'),t:{ok:Date.parse(day+'T12:02:00Z'),here:Date.parse(day+'T13:00:00Z'),done:Date.parse(day+'T13:00:00Z')+mins*6e4}});
+const olds=[old(Y,1,'done',100,3),old(Y,2,'done',200,5),old(Y,3,'missed',100,1),old(OLD,1,'done',70,1)];
+if(P)await staff.evaluate(os=>{const K='zippick-practice-bcd',d=JSON.parse(localStorage.getItem(K));os.forEach(o=>d.orders[o.id]=o);localStorage.setItem(K,JSON.stringify(d))},olds);
+else for(const o of olds){const v=x=>typeof x=='string'?{stringValue:x}:typeof x=='boolean'?{booleanValue:x}:{integerValue:x},ts=x=>({timestampValue:new Date(x).toISOString()}),{id,t,made,...r}=o;
+ const q=await fetch('http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/shops/bcd/orders?documentId='+id,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer owner'},body:JSON.stringify({fields:{...Object.fromEntries(Object.entries(r).map(([k,x])=>[k,v(x)])),made:ts(made),t:{mapValue:{fields:Object.fromEntries(Object.entries(t).map(([k,x])=>[k,ts(x)]))}}}})});if(!q.ok)throw Error(await q.text())}
 await staff.addInitScript(()=>{window.seen='';const o=new MutationObserver(()=>window.seen+=document.getElementById('main')?.innerText+'|');o.observe(document,{childList:true,subtree:true})});
 await staff.reload();ok('after a reload it warns that sound is off',await see(staff,/Sound is off/));await tap(staff,'Turn on the sound');ok('a reload does not flash the sign-in or closed screen',await staff.evaluate(()=>/Opening the staff screen/.test(seen)&&!/Staff sign-in|Not open yet/.test(seen)));ok('sound works again after a reload',await playing('quiet'));
+await tap(staff,'Summary');await see(staff,'Recent days');const sumT=()=>staff.locator('main').innerText();let tx=await sumT();
+ok('today: sales count only collected orders',/₹150\s*sales/.test(tx)&&/1\s*collected/.test(tx));ok('today: time to accept and wait at the stall are known',!/Not known yet/.test(tx)&&/1 order where/.test(tx));await snap(staff,'sum1');
+await tap(staff,'Yesterday');tx=await sumT();ok('yesterday was summed up',/₹300\s*sales/.test(tx)&&/2\s*collected/.test(tx)&&/1\s*not collected/.test(tx));ok('its times are right',/accept\s*2 minutes/.test(tx)&&/stall\s*4 minutes/.test(tx));ok('its top item is right',/Egg Bajji\s*6/.test(tx));await snap(staff,'sum2');
+await staff.waitForTimeout(1500);const kept=await staff.evaluate(async()=>({s:await ZP.store.summaries('2000-01-01'),o:await ZP.store.ordersBetween('2000-01-01','2999-01-01')}));
+ok('an old day is summed up before its orders are deleted',kept.s.some(x=>x.day==OLD&&x.sales==70)&&!kept.o.some(o=>o.day==OLD));ok('newer orders are kept',kept.o.filter(o=>o.day==Y).length==3);
+ok('summaries hold no names or phone numbers',!/9000000001|Old Customer|98765/.test(JSON.stringify(kept.s)));
+await staff.setViewportSize({width:320,height:800});ok('summary fits 320 px',await staff.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await staff.setViewportSize({width:390,height:844});
+await staff.getByRole('button',{name:/^Orders/}).click();
 await tap(staff,'Pause new orders');const cdp=await staff.context().newCDPSession(staff),mf=await cdp.send('Page.getAppManifest'),bad2=(await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(x=>x.errorId).filter(x=>x!='in-incognito');
 ok('staff page can be installed '+bad2+mf.errors.map(x=>x.message),!!mf.data&&!mf.errors.length&&!bad2.length&&JSON.parse(mf.data).start_url=='./');
 ok('customer page does not ask to be installed',await cust.locator('link[rel=manifest]').count()==0);

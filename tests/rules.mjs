@@ -1,6 +1,6 @@
 // Tries honest and dishonest actions against firestore.rules, in Google's Firestore emulator.
 import{initializeTestEnvironment as init,assertFails as no,assertSucceeds as yes}from'@firebase/rules-unit-testing';
-import{doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,query,where,writeBatch,serverTimestamp}from'firebase/firestore';
+import{deleteField,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,query,where,writeBatch,serverTimestamp}from'firebase/firestore';
 import fs from'fs';
 const env=await init({projectId:'demo-zippick',firestore:{rules:fs.readFileSync('firestore.rules','utf8'),host:'127.0.0.1',port:8080}});
 const IST=330*6e4,DAY=new Date(Date.now()+IST+864e5).toISOString().slice(0,10),S='shops/bcd'; // tomorrow, so times are always ahead
@@ -55,6 +55,20 @@ await t('customer cannot accept own order',no(updateDoc(o(A,1),{st:'ok'})));
 await t('customer cannot change the total',no(updateDoc(o(A,1),{total:1})));
 await t('customer says they have arrived',yes(updateDoc(o(A,1),{here:true})));
 await t('customer cannot mark another as arrived',no(updateDoc(o(A,2),{here:true})));
+await t('customer cannot fake an accepted time',no(updateDoc(o(A,1),{here:true,'t.ok':serverTimestamp()})));
+await t('customer cannot fake the arrival time',no(updateDoc(o(A,1),{here:true,'t.here':new Date(0)})));
+await t('arrival time is saved',yes(updateDoc(o(A,1),{here:true,'t.here':serverTimestamp()})));
+await t('staff cannot backdate a step',no(updateDoc(o(O,2),{st:'ok','t.ok':new Date(0)})));
+await t('staff cannot change the arrival time',no(updateDoc(o(O,1),{st:'ok','t.ok':serverTimestamp(),'t.here':serverTimestamp()})));
+await t('staff accept with the time',yes(updateDoc(o(O,2),{st:'ok','t.ok':serverTimestamp()})));
+await t('staff mark collected with the time',yes(updateDoc(o(O,2),{st:'done','t.done':serverTimestamp()})));
+await t('staff undo a step',yes(updateDoc(o(O,2),{st:'ok','t.done':deleteField()})));
+const sm={day:DAY,orders:1,collected:1,missed:0,cancelled:0,declined:0,open:0,sales:50,busy:null,items:[],accept:{n:0,secs:0},wait:{n:0,secs:0}};
+await t('staff save a summary',yes(setDoc(doc(O,S,'summary',DAY),sm)));
+await t('summary with phone numbers refused',no(setDoc(doc(O,S,'summary',DAY),{...sm,phones:['9876543210']})));
+await t('customer cannot read a summary',no(getDoc(doc(A,S,'summary',DAY))));
+await t('rival staff cannot read a summary',no(getDoc(doc(R,S,'summary',DAY))));
+await t('customer cannot write a summary',no(setDoc(doc(A,S,'summary',DAY),sm)));
 await t('staff accept',yes(updateDoc(o(O,1),{st:'ok'})));
 await t('staff cannot change a phone number',no(updateDoc(o(O,1),{phone:'9999999999'})));
 await t('cancel without freeing the time refused',no(updateDoc(o(A,1),{st:'cancelled'})));
