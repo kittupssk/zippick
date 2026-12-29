@@ -4,7 +4,7 @@ import{chromium}from'playwright';import http from'http';import fs from'fs';impor
 const P=process.argv[2]=='practice',SHOTS=process.env.SHOTS,FB=JSON.stringify({apiKey:'x',projectId:'demo-zippick',authDomain:'localhost',emulator:true});
 const srv=http.createServer((q,r)=>{let f=path.join('.',decodeURI(q.url.split('?')[0]));if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){r.writeHead(404);return r.end()}
  let b=fs.readFileSync(f);if(f.endsWith('.html')){b=String(b).replace(/window\.FB=\{.*?\};?/,'');if(!P)b=b.replace('</script>',';window.FB='+FB+'</script>')}
- r.writeHead(200,{'content-type':{'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream'});r.end(b)}).listen(8123);
+ r.writeHead(200,{'content-type':{'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(f)]||'application/octet-stream'});r.end(b)}).listen(8123);
 const at=new Date(new Date(Date.now()+330*6e4).toISOString().slice(0,10)+'T18:00:00+05:30'); // 6 PM in India today
 if(!P&&at<Date.now())at.setTime(+at+864e5);
 if(!P){const h={'content-type':'application/json',authorization:'Bearer owner'},base='http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/';
@@ -64,7 +64,11 @@ if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like
  const all=await staff.evaluate(()=>ZP.list.filter(o=>o.name=='Ravi').length);ok('trying again does not order twice',all==2);
  ok('customer 2 cannot read customer 1\'s order',await c2.evaluate(()=>new Promise(r=>{const un=ZP.store.watchOrder(ZP.shop.day+'-1',o=>r(o===null))})))}
 await staff.reload();ok('after a reload it warns that sound is off',await see(staff,/Sound is off/));await tap(staff,'Turn on the sound');ok('sound works again after a reload',await playing('quiet'));
-await tap(staff,'Pause new orders');ok('customer sees the pause',await see(cust,/paused new orders/));
+await tap(staff,'Pause new orders');const cdp=await staff.context().newCDPSession(staff),mf=await cdp.send('Page.getAppManifest'),bad2=(await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(x=>x.errorId).filter(x=>x!='in-incognito');
+ok('staff page can be installed '+bad2+mf.errors.map(x=>x.message),!!mf.data&&!mf.errors.length&&!bad2.length&&JSON.parse(mf.data).start_url=='./');
+ok('customer page does not ask to be installed',await cust.locator('link[rel=manifest]').count()==0);
+await staff.evaluate(()=>{const v=new Event('beforeinstallprompt',{cancelable:true});v.prompt=async()=>{window.asked=1};dispatchEvent(v)});await tap(staff,'Install the staff app');ok('Install button opens the phone\'s install question',await staff.evaluate(()=>window.asked==1));
+ok('customer sees the pause',await see(cust,/paused new orders/));
 for(const w of[320,390]){for(const[p,m]of[[cust,'customer'],[staff,'staff']]){await p.setViewportSize({width:w,height:800});ok(`${m} page fits ${w} px`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}}
 ok('no page errors '+errs.join(' | '),!errs.length);
 console.log(n,'passed,',bad,'failed');await br.close();srv.close();process.exit(bad?1:0);
