@@ -33,7 +33,7 @@ let S,ui={tab:'buy',sub:'orders',slot:null,menu:false,review:false,ask:null,lang
 const WA=SHOP?.wa||null,MINS=6e4,IST=330*MINS,DAY=864e5,hm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).toUpperCase();
 const dayOf=t=>new Date(t+IST).toISOString().slice(0,10),minOf=t=>(t+IST)%DAY/MINS,today=()=>dayOf(Date.now()); // shop time is always India time
 // ZipPick shops: orders go straight to the staff screen. LV holds what the shop has shared.
-const LV=WA?.direct?{shop:null,day:null,ready:false,orders:{},staff:null,list:[],hist:{},store:null}:null;
+const LV=WA?.direct?{shop:null,day:null,ready:false,orders:{},staff:undefined,list:[],hist:{},store:null}:null;
 const lvOpen=()=>!!LV.shop&&LV.shop.day>=today()&&!LV.shop.paused;
 function windows(){const d=Math.floor((Date.now()+IST)/DAY)*DAY-IST,step=WA.window*MINS,day=n=>{const o=[];for(let t=d+n*DAY+WA.open*MINS,end=d+n*DAY+WA.close*MINS;t+step<=end;t+=step)if(t>=Date.now()+WA.notice*MINS)o.push(t);return o};
  const a=day(0);return a.length||SHOP.live?a:day(1)} // a test page can be tried after closing time
@@ -152,7 +152,8 @@ const slotAt=o=>Date.parse(o.day+'T00:00:00Z')-IST+o.slot*MINS;
 function ordCard(o){let l=[];try{l=JSON.parse(o.l).slice(0,40).map(x=>({n:String(x.n).slice(0,60),q:+x.q||0}))}catch{}
  const now=LV.list.filter(x=>x.phone==o.phone),h=[...now,...(LV.hist[o.phone]||[]).filter(x=>!now.some(y=>y.id==x.id))].filter(x=>x.id!=o.id),got=h.filter(x=>x.st=='done').length,no=h.filter(x=>x.st=='missed').length,real=l.reduce((a,x)=>a+(S.menu.find(m=>m.n==x.n)?.p??NaN)*x.q,0),b=(s,t,p)=>`<button ${p?'class="p"':''} data-a="lvst" data-id="${o.id}" data-s="${s}">${t}</button>`;
  return`<div class="ord ${o.st=='ready'?'rdy':''}"><div class="row sp"><h3>Token ${o.no} · ${e(o.name)}</h3><b>${span(slotAt(o))}${/ok|ready/.test(o.st)&&slotAt(o)+15*MIN<Date.now()?' (late)':''}</b></div>${o.here?'<span class="herenow">At the stall now</span>':''}<span>Phone: ${e(o.phone)}</span><ul>${l.map(x=>`<li><b>${x.q}</b> ${e(x.n)}</li>`).join('')}</ul><div class="row sp"><span><b>${rs(o.total)}</b> to collect</span><small>${no?`<b class="err">${no} not collected before</b>`:got?`${got} collected before`:'New customer'}</small></div>${real==o.total?'':`<p class="err">${isNaN(real)?'Some items are not on your menu.':`Your menu makes this ${rs(real)}.`} Please check before accepting.</p>`}<div class="row">${o.st=='new'?b('ok','Accept',1)+b('declined',"Can't make it"):o.st=='ok'?b('ready','Ready',1)+b('done','Collected'):b('done','Collected',1)}${o.st!='new'&&slotAt(o)<Date.now()?b('missed','Not collected'):''}</div></div>`}
-function vLive(){const u=LV.staff;
+function vLive(){const u=LV.staff; // undefined: still checking who is signed in. null: nobody
+ if(u===undefined||(u?.ok&&!LV.ready))return'<p role="status">Opening the staff screen...</p>';
  if(!u)return`<div class="box" style="max-width:520px"><h2>Staff sign-in</h2><p>Only people the shop has added can see orders.</p><button class="p" data-a="signin">Sign in with Google</button></div>`;
  if(!u.ok)return`<div class="box" style="max-width:520px"><h2>${u.offline?'No connection':'This account cannot see orders'}</h2><p>${u.offline?'Please check the internet and reload this page.':`${e(u.email)} is not on the staff list for ${e(SHOP.name)}. Ask the owner to add it, or use another account.`}</p><button data-a="signout">Use another account</button></div>`;
  const open=lvOpen(),begun=LV.shop&&LV.shop.day>=today(),L=[...LV.list].sort((a,b)=>slotAt(a)-slotAt(b)||a.no-b.no),nw=L.filter(o=>o.st=='new').sort((a,b)=>a.no-b.no),go=L.filter(o=>/ok|ready/.test(o.st)),dn=L.filter(o=>o.st=='done'),by={};
