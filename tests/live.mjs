@@ -63,7 +63,7 @@ if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like
  await cc.setOffline(false);await c2.waitForTimeout(3000);await tap(c2,'Place order');await c2.waitForFunction(()=>document.querySelectorAll('.tick,.b .acts').length>=2,null,{timeout:30000});await staff.waitForTimeout(1500);
  const all=await staff.evaluate(()=>ZP.list.filter(o=>o.name=='Ravi').length);ok('trying again does not order twice',all==2);
  ok('customer 2 cannot read customer 1\'s order',await c2.evaluate(()=>new Promise(r=>{const un=ZP.store.watchOrder(ZP.shop.day+'-1',o=>r(o===null))})))}
-await staff.reload();await see(staff,'Taking orders');if(await staff.getByText('Sound is off').count()){ok('after a reload it warns that sound is off',true);await tap(staff,'Turn on the sound')}ok('sound works again after a reload',await playing('quiet'));
+await staff.reload();ok('after a reload it warns that sound is off',await see(staff,/Sound is off/));await tap(staff,'Turn on the sound');ok('sound works again after a reload',await playing('quiet'));
 await tap(staff,'Pause new orders');ok('customer sees the pause',await see(cust,/paused new orders/));
 for(const w of[320,390]){for(const[p,m]of[[cust,'customer'],[staff,'staff']]){await p.setViewportSize({width:w,height:800});ok(`${m} page fits ${w} px`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}}
 ok('no page errors '+errs.join(' | '),!errs.length);
