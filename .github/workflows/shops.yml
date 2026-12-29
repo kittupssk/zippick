@@ -2,7 +2,7 @@ name: Build shop pages
 on:
   push:
     branches: [main]
-    paths: ["shops/**", "assets/**", "scripts/**"]
+    paths: ["shops/**", "assets/**", "scripts/**", "config/**"]
   workflow_dispatch:
 permissions:
   contents: write

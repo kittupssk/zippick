@@ -1,0 +1,67 @@
+// Orders food as a customer and handles it as staff, in a phone-sized browser.
+// node tests/live.mjs practice  -> one browser, no server.   node tests/live.mjs  -> two phones and the Firebase emulator.
+import{chromium}from'playwright';import http from'http';import fs from'fs';import path from'path';
+const P=process.argv[2]=='practice',SHOTS=process.env.SHOTS,FB=JSON.stringify({apiKey:'x',projectId:'demo-zippick',authDomain:'localhost',emulator:true});
+const srv=http.createServer((q,r)=>{let f=path.join('.',decodeURI(q.url.split('?')[0]));if(fs.existsSync(f)&&fs.statSync(f).isDirectory())f=path.join(f,'index.html');if(!fs.existsSync(f)){r.writeHead(404);return r.end()}
+ let b=fs.readFileSync(f);if(f.endsWith('.html')){b=String(b).replace(/window\.FB=\{.*?\};?/,'');if(!P)b=b.replace('</script>',';window.FB='+FB+'</script>')}
+ r.writeHead(200,{'content-type':{'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css'}[path.extname(f)]||'application/octet-stream'});r.end(b)}).listen(8123);
+const at=new Date(new Date(Date.now()+330*6e4).toISOString().slice(0,10)+'T18:00:00+05:30'); // 6 PM in India today
+if(!P&&at<Date.now())at.setTime(+at+864e5);
+if(!P){const h={'content-type':'application/json',authorization:'Bearer owner'},base='http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/';
+ await fetch('http://127.0.0.1:8080/emulator/v1/projects/demo-zippick/databases/(default)/documents',{method:'DELETE'});
+ const x=await fetch(base+'shops/bcd/staff?documentId=owner@example.com',{method:'POST',headers:h,body:'{"fields":{}}'});if(!x.ok)throw Error(await x.text())}
+const br=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{}),errs=[];let n=0,bad=0;
+const ok=(name,v)=>{v?n++:bad++;console.log(v?'ok  ':'FAIL',name)};
+const phone=async(tz)=>{const c=await br.newContext({viewport:{width:390,height:844},timezoneId:tz,locale:'en-IN'});await c.route(/fonts\.g/,r=>r.abort());return c};
+const page=async(c,u,name)=>{const p=await c.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errs.push(name+': '+e.message));if(P||Math.abs(at-Date.now())>0)await p.clock.setSystemTime(P?at:realNow());await p.goto('http://127.0.0.1:8123/bcd/'+u);return p};
+// the emulator uses the real clock, so with Firebase only the shop hours are stretched instead of the time
+function realNow(){return new Date()}
+const allDay=p=>p.addInitScript(()=>{let v;Object.defineProperty(window,'SHOP',{get:()=>v,set:x=>{if(x.wa){x.wa.open=0;x.wa.close=1440;x.wa.notice=16}x.cap=2;v=x}})});
+const ca=await phone('Asia/Kolkata'),cb=P?ca:await phone('America/New_York'),cc=P?ca:await phone('Asia/Kolkata');
+for(const c of new Set([ca,cb,cc]))await allDay(c);
+const cust=await page(ca,'','customer'),staff=await page(cb,'staff/','staff');
+const see=async(p,t,ms=12000)=>{try{await p.getByText(t).first().waitFor({timeout:ms});return true}catch{return false}},tap=(p,name)=>p.getByRole('button',{name,exact:typeof name=='string'}).first().click();
+const snap=async(p,f)=>{if(SHOTS){await p.screenshot({path:`${SHOTS}/${P?'p':'l'}-${f}.png`})}};
+ok('customer is told the shop is not open',await see(cust,/not taking orders right now/));
+if(!P){ok('staff page asks for sign-in',await see(staff,'Staff sign-in'));await staff.evaluate(()=>ZP.store.testSignIn('stranger@example.com'));ok('a stranger is refused',await see(staff,/not on the staff list/));
+ await staff.evaluate(async()=>{await ZP.store.signOut();await ZP.store.testSignIn('owner@example.com')})}
+ok('staff see the shop is not open yet',await see(staff,'Not open yet'));await snap(staff,'s0');
+await tap(staff,'Start taking orders');ok('staff open the shop',await see(staff,'Taking orders'));
+ok('customer sees it open without reloading',await see(cust,/What would you like/));
+const order=async(p,text,name,ph,k=0)=>{await p.fill('#msg',text);await p.press('#msg','Enter');await tap(p,"Yes, that's right");const s=p.locator('.slots button:not([disabled])').nth(k),t=await s.innerText();await s.click();if(name!=null)await p.fill('#cname',name);if(ph!=null)await p.fill('#cphone',ph);return t};
+await order(cust,'2 mirchi bajji and 1 egg bajji','','');await tap(cust,'Place order');ok('name is required',await see(cust,/add your name/));
+await cust.fill('#cname','<b>Asha</b>');await cust.fill('#cphone','12345');await tap(cust,'Place order');ok('a wrong number is refused',await see(cust,/10-digit mobile/));
+await cust.fill('#cphone','+91 98765 43210');await snap(cust,'c1');await cust.evaluate(()=>{const b=document.querySelector('[data-a=lvplace]');b.click();b.click()});
+ok('customer sees it was sent',await see(cust,'Sent to the shop'));ok('cart is empty afterwards',await see(cust,/anything else/));await snap(cust,'c2');
+ok('staff see the new order without reloading',await see(staff,'New orders'));
+ok('a double tap made one order',await staff.locator('.ord').count()==1);
+const card=()=>staff.locator('.ord').first();const txt=await card().innerText();
+ok('name is shown as plain text',txt.includes('<b>Asha</b>'));ok('items and total are right',/2 Mirchi Bajji/.test(txt)&&/1 Egg Bajji/.test(txt)&&/₹150/.test(txt));ok('no price warning',!/check before/.test(txt));ok('customer is marked new',/New customer/.test(txt));
+ok('phone number is shown, with no call button',/Phone: 9876543210/.test(txt)&&await card().locator('a').count()==0);await snap(staff,'s1');
+await tap(staff,'Accept');ok('customer sees it accepted',await see(cust,/Accepted\. Collect/));await snap(cust,'c3');
+await tap(cust,'I have arrived');ok('staff see the customer has arrived',await see(staff,'At the stall now'));
+await cust.reload();ok('order is still there after a reload',await see(cust,/Accepted\. Collect/));
+await tap(staff,'Ready');ok('customer sees it is ready',await see(cust,/Ready now/));ok('a ready order has no Cancel button',await cust.getByRole('button',{name:'Cancel order'}).count()==0);await snap(cust,'c4');
+await tap(staff,'Collected');ok('customer sees it collected',await see(cust,/Collected\. Thank you/));await tap(staff,'Undo');ok('staff can undo a wrong tap',await see(cust,/Ready now/));await tap(staff,'Collected');await see(cust,/Collected\. Thank you/);
+await tap(cust,'OK');
+await tap(staff,'Menu and prices');await staff.getByRole('button',{name:'Sold out'}).nth(0).click();ok('sold out reaches the customer',await(async()=>{await tap(cust,'See menu');return see(cust,/sold out/)})());
+const pr=staff.locator('[data-lp]').nth(1);await pr.fill('58');await pr.press('Tab');ok('new price reaches the customer',await see(cust,/₹58/));await snap(staff,'s2');
+await pr.fill('-4');await pr.press('Tab');ok('a wrong price is refused',await see(staff,/not valid/));await staff.getByRole('button',{name:/^Orders/}).click();
+if(await cust.locator('#sum').isVisible())await cust.click('#sum');
+const slot1=await order(cust,'1 mirchi bajji',null,null);ok('name and number are remembered',await cust.inputValue('#cphone')=='9876543210');await tap(cust,'Place order');await see(cust,'Sent to the shop');
+ok('staff see a returning customer',await see(staff,/1 collected before/));
+await tap(cust,'Cancel order');ok('cancel asks first',await see(cust,/again to confirm/));await tap(cust,'Cancel order');ok('customer can cancel',await see(cust,/Cancelled/));ok('staff list drops it',await see(staff,'No orders waiting.'));await tap(cust,'OK');
+if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like/);
+ await order(cust,'1 egg bajji',null,null);await order(c2,'1 aloo bajji','Ravi','9123456780');
+ await Promise.all([tap(cust,'Place order'),tap(c2,'Place order')]);ok('two orders at the same moment both arrive',await see(cust,'Sent to the shop')&&await see(c2,'Sent to the shop'));
+ await staff.waitForFunction(()=>document.querySelectorAll('.ord').length==2);const nos=await staff.locator('.ord h3').allInnerTexts();ok('and get different tokens',new Set(nos.map(x=>x.match(/\d+/)[0])).size==2);
+ ok('that time now shows Full',await(async()=>{await c2.fill('#msg','1 aloo bajji');await c2.press('#msg','Enter');await tap(c2,"Yes, that's right");return see(c2,'Full')})());
+ await staff.getByRole('button',{name:"Can't make it"}).first().click();ok('customer hears when the shop declines',await see(cust,/cannot make this order/)||await see(c2,/cannot make this order/));
+ await c2.locator('.slots button:not([disabled])').first().click();await cc.setOffline(true);await tap(c2,'Place order');ok('no internet: customer is told it is not confirmed',await see(c2,/could not confirm/,30000));
+ await cc.setOffline(false);await c2.waitForTimeout(3000);await tap(c2,'Place order');await c2.waitForFunction(()=>document.querySelectorAll('.tick,.b .acts').length>=2,null,{timeout:30000});await staff.waitForTimeout(1500);
+ const all=await staff.evaluate(()=>ZP.list.filter(o=>o.name=='Ravi').length);ok('trying again does not order twice',all==2);
+ ok('customer 2 cannot read customer 1\'s order',await c2.evaluate(()=>new Promise(r=>{const un=ZP.store.watchOrder(ZP.shop.day+'-1',o=>r(o===null))})))}
+await tap(staff,'Pause new orders');ok('customer sees the pause',await see(cust,/paused new orders/));
+for(const w of[320,390]){for(const[p,m]of[[cust,'customer'],[staff,'staff']]){await p.setViewportSize({width:w,height:800});ok(`${m} page fits ${w} px`,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}}
+ok('no page errors '+errs.join(' | '),!errs.length);
+console.log(n,'passed,',bad,'failed');await br.close();srv.close();process.exit(bad?1:0);

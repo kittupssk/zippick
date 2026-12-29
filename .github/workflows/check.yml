@@ -1,0 +1,24 @@
+name: Check orders and access rules
+on:
+  push:
+    paths: ["assets/**", "src/**", "tests/**", "scripts/**", "shops/**", "config/**", "firestore.rules", "package*.json", ".github/workflows/check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install openpyxl==3.1.5 && python scripts/build_shops.py
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/live.mjs practice
+      - run: npm run check

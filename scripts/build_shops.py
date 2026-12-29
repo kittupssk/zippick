@@ -8,7 +8,8 @@ import datetime, hashlib, html, json, pathlib, re, shutil, sys
 from openpyxl import load_workbook
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-RESERVED = {"assets", "shops", "scripts"}
+RESERVED = {"assets", "shops", "scripts", "src", "tests", "config"}
+FIREBASE = ROOT / "config/firebase-web.json"  # public web settings, not a secret key
 MARK = "<!-- built from shops/"
 
 
@@ -34,22 +35,28 @@ def clock(v, label):
     return (int(m[1]) % 12 + (12 if m[3] == "p" else 0)) * 60 + int(m[2] or 0)
 
 
-def whatsapp(find, live):
-    """Settings for a shop that takes its orders on WhatsApp, or None."""
-    if text(find("order by whatsapp")).lower() not in ("yes", "y", "true"):
+def pickup(find, live):
+    """Settings for a shop with pickup times (orders on ZipPick or WhatsApp), or None."""
+    way = text(find("orders arrive")).lower()
+    if way not in ("", "zippick", "whatsapp"):
+        raise ValueError("Orders arrive on should be ZipPick or WhatsApp")
+    direct = way == "zippick"
+    if not way and text(find("order by whatsapp")).lower() not in ("yes", "y", "true"):
         return None
+    if direct and live and not FIREBASE.exists():
+        raise ValueError("a Live shop needs config/firebase-web.json first")
     num = re.sub(r"\.0$", "", text(find("whatsapp number")))
     num = re.sub(r"\D", "", num)
     if len(num) == 10:
         num = "91" + num
     if num and not re.fullmatch(r"91[6-9]\d{9}", num):
         raise ValueError("the WhatsApp number should have 10 digits")
-    if live and not num:
+    if live and not num and not direct:
         raise ValueError("a Live shop needs its WhatsApp number")
     start, end = clock(find("opens at"), "Opens at"), clock(find("closes at"), "Closes at")
     if end - start < 15:
         raise ValueError("Closes at must be later than Opens at, on the same day")
-    return {"number": num, "open": start, "close": end, "window": 15, "notice": int(number(find("notice"), 0, 240, 20)),
+    return {"direct": direct, "number": "" if direct else num, "open": start, "close": end, "window": 15, "notice": int(number(find("notice"), 0, 240, 20)),
             "pay": text(find("payment note"))[:120] or "Pay at the stall when you collect."}
 
 
@@ -87,7 +94,7 @@ def read_shop(path):
         raise ValueError("the Menu sheet has no items")
     fssai = re.sub(r"\.0$", "", text(find("fssai")))
     live = text(find("status")).lower() == "live"
-    shop = {"live": live, "wa": whatsapp(find, live), "code": path.stem, "name": name[:50], "area": text(find("area"))[:60], "fssai": fssai if re.fullmatch(r"\d{14}", fssai) else "",
+    shop = {"live": live, "wa": pickup(find, live), "code": path.stem, "name": name[:50], "area": text(find("area"))[:60], "fssai": fssai if re.fullmatch(r"\d{14}", fssai) else "",
             "veg": text(find("vegetarian")).lower() in ("yes", "y", "true"), "plates": int(number(find("plates"), 1, 100, 4)),
             "cap": int(number(find("most orders"), 1, 100, 5)), "menu": menu}
     shop["rev"] = hashlib.sha1(json.dumps(shop, sort_keys=True).encode()).hexdigest()[:10]
@@ -96,13 +103,15 @@ def read_shop(path):
 
 def main():
     page = (ROOT / "scripts/page.html").read_text("utf-8")
-    ver = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("app.js", "app.css"))).hexdigest()[:8]
+    ver = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("app.js", "app.css", "practice.js", "live.js"))).hexdigest()[:8]
+
+    fb = json.dumps(json.loads(FIREBASE.read_text("utf-8"))).replace("<", "\\u003c") if FIREBASE.exists() else ""
 
     def render(title, desc, base, shop=None, staff=False):
         data = json.dumps(shop, ensure_ascii=False).replace("<", "\\u003c") if shop else ""
         out = page.replace("{{title}}", html.escape(title)).replace("{{description}}", html.escape(desc))
         out = out.replace("{{base}}", base).replace("{{v}}", ver)
-        return out.replace("{{shop}}", f"<script>window.SHOP={data}{';window.STAFF=true' if staff else ''}</script>\n{MARK}{shop['code']}.xlsx; edit that file, not this one -->\n" if shop else "")
+        return out.replace("{{shop}}", f"<script>window.SHOP={data}{';window.FB=' + fb if fb and (shop['wa'] or {}).get('direct') else ''}{';window.STAFF=true' if staff else ''}</script>\n{MARK}{shop['code']}.xlsx; edit that file, not this one -->\n" if shop else "")
 
     errors, shops = [], {}
     for f in sorted((ROOT / "shops").glob("*.xlsx")):

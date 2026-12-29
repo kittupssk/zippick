@@ -1,0 +1,91 @@
+rules_version = '2';
+// Paste this whole file into Firebase > Firestore Database > Rules, then press Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /shops/{shop} {
+      function base() { return /databases/$(db)/documents/shops/$(shop); }
+      function isStaff() {
+        return request.auth != null && request.auth.token.get('email_verified', false) == true
+          && exists(/databases/$(db)/documents/shops/$(shop)/staff/$(request.auth.token.email.lower()));
+      }
+      function orderPath(id) { return /databases/$(db)/documents/shops/$(shop)/orders/$(id); }
+      function dayPath(d) { return /databases/$(db)/documents/shops/$(shop)/days/$(d); }
+
+      // Open or closed, sold-out items and today's prices. Anyone can see it; only staff change it.
+      allow get: if true;
+      allow create, update: if isStaff();
+
+      // Staff are added by the owner in the Firebase console. No page can add them.
+      match /staff/{email} {
+        allow get: if request.auth != null && request.auth.token.get('email_verified', false) == true
+          && request.auth.token.email.lower() == email;
+      }
+
+      // Token counter and how full each time is. Holds no customer details.
+      match /days/{day} {
+        function slotOf(o) { return string(o.slot); }
+        function placed(before) {
+          let d = request.resource.data;
+          let o = getAfter(orderPath(d.last)).data;
+          let k = slotOf(o);
+          return d.n == before.n + 1 && d.last == day + '-' + string(d.n)
+            && !exists(orderPath(d.last)) && o.uid == request.auth.uid
+            && d.s.diff(before.s).affectedKeys().hasOnly([k])
+            && d.s[k] == before.s.get(k, 0) + 1
+            && d.s[k] <= get(base()).data.cap;
+        }
+        function cancelled() {
+          let d = request.resource.data;
+          let was = get(orderPath(d.last)).data;
+          let k = slotOf(was);
+          return d.n == resource.data.n && was.day == day && was.uid == request.auth.uid
+            && was.st in ['new', 'ok'] && getAfter(orderPath(d.last)).data.st == 'cancelled'
+            && d.s.diff(resource.data.s).affectedKeys().hasOnly([k])
+            && d.s[k] == resource.data.s[k] - 1;
+        }
+        function shape() { return request.auth != null && request.resource.data.keys().hasOnly(['n', 's', 'last']); }
+        allow get: if true;
+        allow create: if shape() && placed({'n': 0, 's': {}});
+        allow update: if shape() && (request.resource.data.n == resource.data.n ? cancelled() : placed(resource.data));
+      }
+
+      match /orders/{id} {
+        function pickup(o) {
+          return timestamp.date(int(o.day.split('-')[0]), int(o.day.split('-')[1]), int(o.day.split('-')[2]))
+            + duration.value(o.slot - 330, 'm'); // India time
+        }
+        function goodOrder() {
+          let o = request.resource.data;
+          let s = get(base()).data;
+          return o.keys().hasOnly(['name', 'phone', 'l', 'total', 'day', 'slot', 'key', 'uid', 'no', 'st', 'here', 'made'])
+            && o.uid == request.auth.uid && o.st == 'new' && o.here == false && o.made == request.time
+            && o.name is string && o.name.size() > 0 && o.name.size() <= 40
+            && o.phone is string && o.phone.matches('^[6-9][0-9]{9}$')
+            && o.l is string && o.l.size() > 2 && o.l.size() <= 3000
+            && o.total is number && o.total > 0 && o.total <= 20000
+            && o.key is string && o.key.size() <= 40
+            && o.day == s.day && s.paused == false
+            && o.slot is int && o.slot % 15 == 0 && o.slot >= s.from && o.slot + 15 <= s.to
+            && pickup(o) > request.time;
+        }
+        function changed(names) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names); }
+        // A customer sees only their own orders.
+        allow read: if request.auth != null && resource.data.uid == request.auth.uid;
+        allow read, delete: if isStaff();
+        allow create: if request.auth != null && goodOrder()
+          && id == request.resource.data.day + '-' + string(request.resource.data.no)
+          && getAfter(dayPath(request.resource.data.day)).data.last == id
+          && getAfter(dayPath(request.resource.data.day)).data.n == request.resource.data.no;
+        // The customer can say "I have arrived", or cancel before it is ready.
+        allow update: if request.auth != null && resource.data.uid == request.auth.uid
+          && ((changed(['here']) && request.resource.data.here == true && resource.data.st in ['new', 'ok', 'ready'])
+            || (changed(['st']) && request.resource.data.st == 'cancelled' && resource.data.st in ['new', 'ok']
+              && getAfter(dayPath(resource.data.day)).data.last == id
+              && getAfter(dayPath(resource.data.day)).data.s[string(resource.data.slot)] == get(dayPath(resource.data.day)).data.s[string(resource.data.slot)] - 1));
+        // Staff change only the status, never the name, phone or items.
+        allow update: if isStaff() && changed(['st'])
+          && request.resource.data.st in ['new', 'ok', 'ready', 'done', 'missed', 'declined'];
+      }
+    }
+  }
+}
