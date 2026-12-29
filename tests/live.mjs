@@ -52,7 +52,7 @@ const slot1=await order(cust,'1 mirchi bajji',null,null);ok('name and number are
 ok('staff see a returning customer',await see(staff,/1 collected before/));
 await tap(cust,'Cancel order');ok('cancel asks first',await see(cust,/again to confirm/));await tap(cust,'Cancel order');ok('customer can cancel',await see(cust,/Cancelled/));ok('staff list drops it',await see(staff,'No orders waiting.'));await tap(cust,'OK');
 if(!P){const c2=await page(cc,'','customer 2');await see(c2,/What would you like/);
- await order(cust,'1 egg bajji',null,null);await order(c2,'1 aloo bajji','Ravi','9123456780');
+ await order(cust,'1 egg bajji',null,null,1);await order(c2,'1 aloo bajji','Ravi','9123456780',1);
  await Promise.all([tap(cust,'Place order'),tap(c2,'Place order')]);ok('two orders at the same moment both arrive',await see(cust,'Sent to the shop')&&await see(c2,'Sent to the shop'));
  await staff.waitForFunction(()=>document.querySelectorAll('.ord').length==2);const nos=await staff.locator('.ord h3').allInnerTexts();ok('and get different tokens',new Set(nos.map(x=>x.match(/\d+/)[0])).size==2);
  ok('that time now shows Full',await(async()=>{await c2.fill('#msg','1 aloo bajji');await c2.press('#msg','Enter');await tap(c2,"Yes, that's right");return see(c2,'Full')})());

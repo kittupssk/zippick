@@ -13,18 +13,19 @@ window.ZPStore=({code,config})=>{
    if(!s||s.day!=o.day||s.paused)throw fail('closed');if((y.s[k]||0)>=s.cap)throw fail('full');
    const no=y.n+1,id=o.day+'-'+no;t.set(day(o.day),{n:no,s:{...y.s,[k]:(y.s[k]||0)+1},last:id});
    t.set(doc(orders,id),{...o,uid,no,st:'new',here:false,made:serverTimestamp()});return id})};
- const going={};
+ const going={},row=x=>{const o=x.data({serverTimestamps:'estimate'});return{...o,id:x.id,made:o.made?.toMillis()}}; // times as plain numbers
+
  return{
   watchShop(cb){let s=null,un=()=>{},d='';return onSnapshot(shop,x=>{s=x.data()?.day?x.data():null;if(s&&s.day!=d){d=s.day;un();un=onSnapshot(day(d),y=>cb(s,y.data()||null),()=>cb(s,null))}else if(!s)cb(null,null);else getDoc(day(d)).then(y=>cb(s,y.data()||null),()=>cb(s,null))},e=>cb(null,null,e))},
   place(o){const p=going[o.key]=going[o.key]||send(o).finally(()=>delete going[o.key]);return Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(fail('slow')),20000))])},
-  watchOrder(id,cb){let un=()=>{};me().then(()=>{un=onSnapshot(doc(orders,id),x=>cb(x.exists()?{id,...x.data()}:null),()=>cb(null))});return()=>un()},
+  watchOrder(id,cb){let un=()=>{};me().then(()=>{un=onSnapshot(doc(orders,id),x=>cb(x.exists()?row(x):null),()=>cb(null))});return()=>un()},
   cancel:id=>runTransaction(db,async t=>{const r=doc(orders,id),o=(await t.get(r)).data(),y=(await t.get(day(o.day))).data();if(!/^(new|ok)$/.test(o.st))throw fail('late');
    t.update(r,{st:'cancelled'});t.set(day(o.day),{n:y.n,s:{...y.s,[o.slot]:y.s[o.slot]-1},last:id})}),
   here:id=>updateDoc(doc(orders,id),{here:true}),
   onStaff:cb=>onAuthStateChanged(auth,async u=>{if(!u||u.isAnonymous||!u.email)return cb(null);const email=u.email.toLowerCase();
    try{cb({ok:(await getDoc(doc(shop,'staff',email))).exists(),email})}catch(e){cb({ok:false,email,offline:e.code=='unavailable'})}}),
   signIn:()=>signInWithPopup(auth,new GoogleAuthProvider),signOut:()=>signOut(auth),
-  watchOrders:(d,cb)=>onSnapshot(query(orders,where('day','>=',d)),{includeMetadataChanges:true},x=>cb(x.docs.map(y=>({id:y.id,...y.data({serverTimestamps:'estimate'}),made:y.data({serverTimestamps:'estimate'}).made?.toMillis()})),x.metadata.fromCache),e=>cb(null,true,e)),
+  watchOrders:(d,cb)=>onSnapshot(query(orders,where('day','>=',d)),{includeMetadataChanges:true},x=>cb(x.docs.map(row),x.metadata.fromCache),e=>cb(null,true,e)),
   setShop:p=>setDoc(shop,p,{mergeFields:Object.keys(p)}),
   setStatus:(id,st)=>updateDoc(doc(orders,id),{st}),
   history:async phone=>(await getDocs(query(orders,where('phone','==',phone),limit(30)))).docs.map(d=>({id:d.id,st:d.data().st})),
