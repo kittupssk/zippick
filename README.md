@@ -2,7 +2,7 @@
 
 Order ahead from a small shop and pick up without waiting. Customers order by chat, voice or menu.
 
-**This is a test version.** Payments are pretend, and orders stay in the browser where they were placed.
+**This is a test version.** `bcd` takes orders between phones, with no online payment: customers pay at the stall. The demo page and `sbbc` are samples with pretend payments.
 
 ## Addresses
 
@@ -12,7 +12,7 @@ Order ahead from a small shop and pick up without waiting. Customers order by ch
 | A shop, for customers | `https://kittupssk.github.io/zippick/sbbc` |
 | The same shop, for staff | `https://kittupssk.github.io/zippick/sbbc/staff` |
 
-The customer page has no link to the staff page. This only prevents accidents: the staff page has no login yet, so anyone with the address can open it. Add a real login, checked by a server, before orders travel between phones.
+The customer page has no link to the staff page. For shops that take orders on ZipPick, staff must also sign in with a Google account that the owner has added in Firebase.
 
 ## Add a shop
 
@@ -28,9 +28,19 @@ Edit the shop's Excel file and upload it again with the same name. If a price is
 
 To remove a shop, delete its Excel file.
 
+## Take orders on ZipPick
+
+In the Shop sheet, set **Orders arrive on** to ZipPick and fill in the hours, notice and most orders in 15 minutes. Then, in Firestore, add each staff member as `shops > (short name) > staff > (their Gmail address in small letters)`.
+
+- `config/firebase-web.json` holds the public web settings. It is not a secret key.
+- `firestore.rules` decides who can see and change what. After changing it, publish it again in the Firebase console.
+- `src/live.js` is bundled into `assets/live.js` with `npm run build`.
+- Every push runs `tests/` against the Firebase emulator. See the Actions tab.
+- Orders older than 30 days are deleted when staff open their page.
+
 ## Take orders on WhatsApp
 
-In the Shop sheet, set **Order by WhatsApp** to Yes and fill in the hours, notice and number. Customers choose a 15-minute pickup window and the order opens in WhatsApp, ready to send. It counts only when the shop replies.
+In the Shop sheet, set **Orders arrive on** to WhatsApp and fill in the hours, notice and number. Customers choose a 15-minute pickup window and the order opens in WhatsApp, ready to send. It counts only when the shop replies.
 
 - With no number, WhatsApp asks who to send it to, which is useful for testing.
 - **Status** is Test until the owner agrees to go live. Live needs a number and removes the test label.
