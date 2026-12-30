@@ -4,13 +4,20 @@
  "type": "module",
  "scripts": {
   "build": "esbuild src/live.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=assets/live.js",
-  "check": "firebase emulators:exec --only auth,firestore --project demo-zippick \"node tests/rules.mjs && node tests/live.mjs\""
+  "site": "python3 scripts/build_shops.py",
+  "test": "bddgen && playwright test --project=practice --project=build",
+  "test:firebase": "firebase emulators:exec --only auth,firestore --project demo-zippick \"npx bddgen && npx playwright test --project=live --project=rules\"",
+  "types": "tsc -p ."
  },
  "devDependencies": {
+  "@axe-core/playwright": "^4.14.1",
   "@firebase/rules-unit-testing": "6.0.0",
+  "@playwright/test": "^1.66.1",
+  "@types/node": "^22.20.8",
   "esbuild": "0.28.2",
   "firebase": "13.5.1",
   "firebase-tools": "16.0.1",
-  "playwright": "1.66.1"
+  "playwright-bdd": "^10.0.0",
+  "typescript": "^7.1.2"
  }
 }

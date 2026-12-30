@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Turn every Excel file in shops/ into a shop page.
+"""Turn every Excel file in shops/ into a shop page. The finished website goes into _site/.
 
-shops/sbbc.xlsx  ->  sbbc/index.html  ->  https://<user>.github.io/zippick/sbbc
+shops/sbbc.xlsx  ->  _site/sbbc/index.html  ->  https://<user>.github.io/zippick/sbbc
 Run:  pip install openpyxl && python3 scripts/build_shops.py
 """
 import datetime, hashlib, html, json, pathlib, re, shutil, sys
 from openpyxl import load_workbook
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "_site"  # only this folder is published
 RESERVED = {"assets", "shops", "scripts", "src", "tests", "config"}
 FIREBASE = ROOT / "config/firebase-web.json"  # public web settings, not a secret key
 MARK = "<!-- built from shops/"
@@ -127,18 +128,16 @@ def main():
             errors.append(f"shops/{f.name}: {x}")
     if errors:
         sys.exit("Nothing was changed.\n" + "\n".join(errors))
-    for d in ROOT.iterdir():  # a shop whose Excel file was removed goes away
-        p = d / "index.html"
-        if d.is_dir() and d.name not in shops and p.exists() and MARK in p.read_text("utf-8"):
-            shutil.rmtree(d)
-            print("removed", d.name)
-    (ROOT / "index.html").write_text(render("ZipPick", "Order ahead and pick up without waiting.", ""), "utf-8")
+    shutil.rmtree(OUT, ignore_errors=True)  # a shop whose Excel file was removed goes away
+    shutil.copytree(ROOT / "assets", OUT / "assets")
+    shutil.copy(ROOT / "404.html", OUT)
+    (OUT / "index.html").write_text(render("ZipPick", "Order ahead and pick up without waiting.", ""), "utf-8")
     for code, s in shops.items():
-        (ROOT / code).mkdir(exist_ok=True)
-        (ROOT / code / "index.html").write_text(render(f"{s['name']} | Order ahead", f"Order ahead from {s['name']} and pick up without waiting.", "../", s), "utf-8")
-        (ROOT / code / "staff").mkdir(exist_ok=True)
-        (ROOT / code / "staff/index.html").write_text(render(f"{s['name']} | Staff", f"Staff screen for {s['name']}.", "../../", s, True), "utf-8")
-        manifest = ROOT / code / "staff/manifest.webmanifest"
+        (OUT / code).mkdir(exist_ok=True)
+        (OUT / code / "index.html").write_text(render(f"{s['name']} | Order ahead", f"Order ahead from {s['name']} and pick up without waiting.", "../", s), "utf-8")
+        (OUT / code / "staff").mkdir(exist_ok=True)
+        (OUT / code / "staff/index.html").write_text(render(f"{s['name']} | Staff", f"Staff screen for {s['name']}.", "../../", s, True), "utf-8")
+        manifest = OUT / code / "staff/manifest.webmanifest"
         if (s["wa"] or {}).get("direct"):  # lets staff install their page as an app
             manifest.write_text(json.dumps({
                 "id": f"zippick-{code}-staff", "name": f"{s['name']} Staff", "short_name": f"{s['name'].split()[0][:12]} Staff",
