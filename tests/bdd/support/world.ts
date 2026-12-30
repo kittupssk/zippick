@@ -148,6 +148,7 @@ export class World {
   async oldOrder(o: { daysAgo: number; no: number; st: string; total: number; acceptedAfter: number }) {
     const base = this.live ? Date.now() : this.now, day = indiaDay(base - o.daysAgo * DAY), made = Date.parse(`${day}T12:00:00Z`);
     const order = { name: 'Old Customer', phone: '9000000001', l: JSON.stringify([{ n: 'Egg Bajji', q: 2, p: 50 }]), total: o.total, day, slot: 1140, key: `old${day}${o.no}`, uid: 'someone', no: o.no, st: o.st, here: false };
+    await (await this.staff()).waitForFunction(() => (window as any).ZP.sums); // the page has finished its own summing up
     if (this.live) return this.write(`orders/${day}-${o.no}`, { ...order, made: new Date(made), t: { ok: new Date(made + o.acceptedAfter * 60_000), [o.st]: new Date(made + 3_600_000) } });
     const page = await this.staff();
     await page.evaluate(({ key, order, id }) => {

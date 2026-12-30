@@ -3,8 +3,8 @@ Feature: Many customers at the same moment
 
   Scenario: Orders at the same moment get different tokens
     Given the shop is taking orders
-    When 4 customers place an order at the same moment
-    Then the staff have 4 orders
+    When 5 customers place an order at the same moment
+    Then the staff have 5 orders
     And every token is different
 
   Scenario: Only one customer gets the last place

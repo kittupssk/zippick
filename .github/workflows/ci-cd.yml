@@ -18,10 +18,10 @@ jobs:
     outputs:
       version: ${{ steps.site.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22", cache: npm}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install openpyxl==3.1.5
       - run: npm ci
@@ -53,10 +53,10 @@ jobs:
           - {name: live orders and database rules, browser: chromium, java: true, run: "npm run test:firebase"}
           - {name: iPhone, browser: webkit, run: "npx bddgen && npx playwright test --project=iphone"}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22", cache: npm}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - if: matrix.java
         uses: actions/setup-java@v4
@@ -105,8 +105,8 @@ jobs:
       SITE_URL: ${{ needs.deploy.outputs.url }}
       SITE_VERSION: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22", cache: npm}
       - run: npm ci
       - run: npx playwright install --with-deps chromium
