@@ -60,6 +60,31 @@ Feature: Loading, layout and accessibility
       | staff summary         |
 
   @practice
+  Scenario Outline: The <page> has no serious accessibility problems in dark mode
+    Given the phones use dark mode
+    And the shop is taking orders
+    And the customer has ordered "1 egg bajji"
+    When someone looks at the <page>
+    Then there are no serious accessibility problems
+
+    Examples:
+      | page                  |
+      | customer order        |
+      | customer details form |
+      | staff orders          |
+      | staff summary         |
+
+  @practice
+  Scenario: An order that is ready is easy to read
+    Given the shop is taking orders
+    And the customer has ordered "1 egg bajji"
+    And the staff press "Accept" on token 1
+    And the staff press "Ready" on token 1
+    And the customer sees "Ready now, come and collect"
+    When someone looks at the customer order
+    Then there are no serious accessibility problems
+
+  @practice
   Scenario: Only the staff page can be installed as an app
     Given the shop is taking orders
     Then the staff page can be installed as "Bujji Center Demo Staff"

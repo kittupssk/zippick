@@ -143,7 +143,7 @@ def main():
             manifest.write_text(json.dumps({
                 "id": f"zippick-{code}-staff", "name": f"{s['name']} Staff", "short_name": f"{s['name'].split()[0][:12]} Staff",
                 "description": f"Orders for {s['name']}", "start_url": "./", "scope": "./", "display": "standalone", "lang": "en-IN",
-                "background_color": "#e9e1fa", "theme_color": "#5a2ea6",
+                "background_color": "#dbf1ee", "theme_color": "#0b6b6b",
                 "icons": [{"src": f"../../assets/icon-{n}.png?v={icon_version}", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n, p in ((192, "any"), (512, "any"), (512, "maskable"))],
             }, ensure_ascii=False, indent=1), "utf-8")
         else:

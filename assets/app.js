@@ -282,7 +282,7 @@ document.addEventListener('submit',v=>{v.preventDefault();if(v.target.id=='say')
 addEventListener('storage',v=>{if(v.key==KEY&&v.newValue){const n=S.orders.length;S=load()||S;if(S.orders.length>n)beep();draw()}});
 let held=0;addEventListener('pointerdown',()=>held=Date.now(),true);for(const k of['pointerup','pointercancel'])addEventListener(k,()=>setTimeout(()=>held=0,400),true);
 setInterval(()=>{if(Date.now()-held>5000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&ui.tab!='new')draw()},30000);
-if(SHOP){$('logo').innerHTML=`<circle cx="24" cy="24" r="24" fill="#5a2ea6"/><text x="24" y="32" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${e(SHOP.name[0])}</text>`;const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
+if(SHOP){$('logo').innerHTML=`<circle cx="24" cy="24" r="24" fill="#0b6b6b"/><text x="24" y="32" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${e(SHOP.name[0])}</text>`;const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
  document.querySelector('nav').hidden=true;document.documentElement.classList.add('one');ui.tab=s?'shop':'buy';
  $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+(LV&&!window.FB?'Practice mode: orders stay in this browser. ':SHOP.live?'':LV?'Test page. Please do not travel for these orders. ':'Test page. No real orders or payments. ')+(s?'<a href="../">Open the customer page</a>':SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
 // redraw when news arrives, but never under a finger or while someone is typing

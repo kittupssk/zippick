@@ -93,6 +93,7 @@ Then(/^nothing sticks out of the (customer|staff) page$/, async ({ world }, who:
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+Given('the phones use dark mode', ({ world }) => { world.dark = true; });
 When('someone looks at the {}', async ({ world }, name: string) => {
   const page = await screen(world, name.split(' ')[0]);
   if (name === 'customer menu') await button(page, 'See menu').click();

@@ -18,6 +18,7 @@ export class World {
   now = Date.parse('2027-03-10T18:00:00+05:30');
   shop: ShopSettings = {};
   timezone = 'Asia/Kolkata';
+  dark = false;
   owner = 'owner@example.com';
   pageErrors: string[] = [];
   notes: Record<string, any> = {};
@@ -30,7 +31,7 @@ export class World {
   }
 
   private async newContext(timezoneId: string) {
-    const context = await this.browser.newContext({ ...this.options, locale: 'en-IN', timezoneId });
+    const context = await this.browser.newContext({ ...this.options, locale: 'en-IN', timezoneId, colorScheme: this.dark ? 'dark' : 'light' });
     if (process.env.SITE_URL) return context; // the published site is tested exactly as it is
     await context.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
     await context.addInitScript(({ code, shop }) => {
