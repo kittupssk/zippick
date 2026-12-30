@@ -60,21 +60,6 @@ Feature: Loading, layout and accessibility
       | staff summary         |
 
   @practice
-  Scenario Outline: The <page> has no serious accessibility problems in dark mode
-    Given the phones use dark mode
-    And the shop is taking orders
-    And the customer has ordered "1 egg bajji"
-    When someone looks at the <page>
-    Then there are no serious accessibility problems
-
-    Examples:
-      | page                  |
-      | customer order        |
-      | customer details form |
-      | staff orders          |
-      | staff summary         |
-
-  @practice
   Scenario: An order that is ready is easy to read
     Given the shop is taking orders
     And the customer has ordered "1 egg bajji"
@@ -83,6 +68,53 @@ Feature: Loading, layout and accessibility
     And the customer sees "Ready now, come and collect"
     When someone looks at the customer order
     Then there are no serious accessibility problems
+
+  @practice
+  Scenario: Light is the default, even on a phone in dark mode
+    Given the phones use dark mode
+    And the shop is taking orders
+    Then the customer page is light
+    And the staff page is light
+
+  @practice
+  Scenario: Dark stays on after a refresh
+    Given the shop is taking orders
+    When the customer presses "Switch to dark colours"
+    And the customer refreshes the page
+    Then the customer page is dark
+
+  @practice
+  Scenario: The choice applies to every ZipPick page on that phone
+    Given the shop is taking orders
+    When the customer presses "Switch to dark colours"
+    Then the staff page is dark
+    When the customer presses "Switch to light colours"
+    Then the customer page is light
+    And the staff page is light
+
+  @live
+  Scenario: Another phone keeps its own colours
+    Given the shop is taking orders
+    When the customer presses "Switch to dark colours"
+    Then the customer page is dark
+    And the staff page is light
+
+  @practice
+  Scenario Outline: The <page> has no serious accessibility problems in dark colours
+    Given the shop is taking orders
+    And the customer has ordered "1 egg bajji"
+    And the customer presses "Switch to dark colours"
+    When someone looks at the <page>
+    Then there are no serious accessibility problems
+
+    Examples:
+      | page                  |
+      | customer order        |
+      | customer menu         |
+      | customer details form |
+      | staff orders          |
+      | staff menu            |
+      | staff summary         |
 
   @practice
   Scenario: Only the staff page can be installed as an app

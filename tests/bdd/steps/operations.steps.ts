@@ -94,6 +94,9 @@ Then(/^nothing sticks out of the (customer|staff) page$/, async ({ world }, who:
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 Given('the phones use dark mode', ({ world }) => { world.dark = true; });
+Then(/^the (customer|staff) page is (light|dark)$/, async ({ world }, who: string, mode: string) => {
+  await expect((await screen(world, who)).locator('body')).toHaveCSS('background-color', mode === 'dark' ? 'rgb(15, 36, 36)' : 'rgb(219, 241, 238)');
+});
 When('someone looks at the {}', async ({ world }, name: string) => {
   const page = await screen(world, name.split(' ')[0]);
   if (name === 'customer menu') await button(page, 'See menu').click();

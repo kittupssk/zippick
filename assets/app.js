@@ -236,7 +236,12 @@ function waText(){return`${isTom(ui.slot)?'Tomorrow ':''}${span(ui.slot)}: ${wor
 const waOpen=t=>{const u='https://wa.me/'+WA.number+'?text='+encodeURIComponent(t);if(!window.open(u,'_blank'))location.href=u};
 const phoneOf=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);if(d.length==11&&d[0]=='0')d=d.slice(1);return/^[6-9]\d{9}$/.test(d)?d:''};
 const oops=()=>toast('That did not go through. Check the internet and try again.');
+// light is the default on every phone; the choice is kept on this phone for all ZipPick pages
+const isDark=()=>document.documentElement.dataset.theme=='dark';
+function setMode(d){if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;$('mode').setAttribute('aria-label',`Switch to ${d?'light':'dark'} colours`);document.querySelector('meta[name=theme-color]').content=d?'#193535':'#0b6b6b'}
+setMode(isDark());addEventListener('storage',v=>{if(v.key=='zippick-mode')setMode(v.newValue=='dark')});
 const A={
+ mode(){const d=!isDark();setMode(d);try{localStorage.setItem('zippick-mode',d?'dark':'light')}catch{}},
  async lvplace(){const n=ui.name.trim(),p=phoneOf(ui.phone),L=lines();if(ui.busy)return;if(!n){$('cname').focus();return toast('Please add your name for the order.')}if(!p){$('cphone').focus();return toast('Please enter a 10-digit mobile number.')}
   if(!wsl().some(s=>s.t==ui.slot&&s.left>0)){ui.slot=null;draw();return toast(!lvOpen()?'The shop has stopped taking orders.':'That time is no longer free. Please choose another.')}
   const o={name:n,phone:p,l:JSON.stringify(L.map(l=>({n:l.x.n,q:l.q,p:l.x.p}))),total:total(),day:dayOf(ui.slot),slot:minOf(ui.slot)},sig=JSON.stringify(o);
