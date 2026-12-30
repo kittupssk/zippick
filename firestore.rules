@@ -72,6 +72,8 @@ service cloud.firestore {
             && o.total is number && o.total > 0 && o.total <= 20000
             && o.key is string && o.key.size() <= 40
             && o.day == s.day && s.paused == false
+            // the staff page reports in every minute; no orders if it has gone quiet
+            && s.get('seen', request.time) > request.time - duration.value(6, 'm')
             && o.slot is int && o.slot % 15 == 0 && o.slot >= s.from && o.slot + 15 <= s.to
             && pickup(o) > request.time;
         }

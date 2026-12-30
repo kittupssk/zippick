@@ -16,7 +16,7 @@ window.ZPStore=({code,config})=>{
  const going={},row=x=>{const o=x.data({serverTimestamps:'estimate'});return{...o,id:x.id,made:o.made?.toMillis(),t:Object.fromEntries(Object.entries(o.t||{}).map(([k,v])=>[k,v?.toMillis?.()]))}}; // times as plain numbers
 
  return{
-  watchShop(cb){let s=null,un=()=>{},d='';return onSnapshot(shop,x=>{s=x.data()?.day?x.data():null;if(s&&s.day!=d){d=s.day;un();un=onSnapshot(day(d),y=>cb(s,y.data()||null),()=>cb(s,null))}else if(!s)cb(null,null);else getDoc(day(d)).then(y=>cb(s,y.data()||null),()=>cb(s,null))},e=>cb(null,null,e))},
+  watchShop(cb){let s=null,un=()=>{},d='';return onSnapshot(shop,x=>{s=x.data()?.day?x.data({serverTimestamps:'estimate'}):null;if(s)s.seen=s.seen?.toMillis();if(s&&s.day!=d){d=s.day;un();un=onSnapshot(day(d),y=>cb(s,y.data()||null),()=>cb(s,null))}else if(!s)cb(null,null);else getDoc(day(d)).then(y=>cb(s,y.data()||null),()=>cb(s,null))},e=>cb(null,null,e))},
   place(o){const p=going[o.key]=going[o.key]||send(o).finally(()=>delete going[o.key]);return Promise.race([p,new Promise((_,n)=>setTimeout(()=>n(fail('slow')),20000))])},
   watchOrder(id,cb){let un=()=>{};me().then(()=>{un=onSnapshot(doc(orders,id),x=>cb(x.exists()?row(x):null),()=>cb(null))});return()=>un()},
   cancel:id=>runTransaction(db,async t=>{const r=doc(orders,id),o=(await t.get(r)).data(),y=(await t.get(day(o.day))).data();if(!/^(new|ok)$/.test(o.st))throw fail('late');
@@ -25,7 +25,8 @@ window.ZPStore=({code,config})=>{
    try{cb({ok:(await getDoc(doc(shop,'staff',email))).exists(),email})}catch(e){cb({ok:false,email,offline:e.code=='unavailable'})}}),
   signIn:()=>signInWithPopup(auth,new GoogleAuthProvider),signOut:()=>signOut(auth),
   watchOrders:(d,cb)=>onSnapshot(query(orders,where('day','>=',d)),{includeMetadataChanges:true},x=>cb(x.docs.map(row),x.metadata.fromCache),e=>cb(null,true,e)),
-  setShop:p=>setDoc(shop,p,{mergeFields:Object.keys(p)}),
+  setShop:p=>setDoc(shop,{...p,seen:serverTimestamp()},{mergeFields:[...Object.keys(p),'seen']}),
+  beat:()=>updateDoc(shop,{seen:serverTimestamp()}),
   setStatus:(id,st,undone)=>updateDoc(doc(orders,id),undone?{st,['t.'+undone]:deleteField()}:{st,['t.'+st]:serverTimestamp()}),
   summaries:async from=>(await getDocs(query(collection(shop,'summary'),where('day','>=',from)))).docs.map(d=>d.data()),
   ordersBetween:async(after,before)=>(await getDocs(query(orders,where('day','>',after),where('day','<',before)))).docs.map(row),

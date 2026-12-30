@@ -34,7 +34,9 @@ const WA=SHOP?.wa||null,MINS=6e4,IST=330*MINS,DAY=864e5,hm=t=>new Date(t).toLoca
 const dayOf=t=>new Date(t+IST).toISOString().slice(0,10),minOf=t=>(t+IST)%DAY/MINS,today=()=>dayOf(Date.now()); // shop time is always India time
 // ZipPick shops: orders go straight to the staff screen. LV holds what the shop has shared.
 const LV=WA?.direct?{shop:null,day:null,ready:false,orders:{},staff:undefined,list:[],hist:{},store:null}:null;
-const lvOpen=()=>!!LV.shop&&LV.shop.day>=today()&&!LV.shop.paused;
+// While open, the staff page reports in every minute. If it stops (closed, signed out, flat battery, no internet),
+// customers see the shop as closed after 4 minutes, so no order goes to a phone that nobody is watching.
+const lvOn=()=>!!LV.shop&&LV.shop.day>=today()&&!LV.shop.paused,lvAway=()=>!window.STAFF&&lvOn()&&!!LV.shop.seen&&Date.now()-LV.shop.seen>4*MINS,lvOpen=()=>lvOn()&&!lvAway();
 function windows(){const d=Math.floor((Date.now()+IST)/DAY)*DAY-IST,step=WA.window*MINS,day=n=>{const o=[];for(let t=d+n*DAY+WA.open*MINS,end=d+n*DAY+WA.close*MINS;t+step<=end;t+=step)if(t>=Date.now()+WA.notice*MINS)o.push(t);return o};
  const a=day(0);return a.length||SHOP.live?a:day(1)} // a test page can be tried after closing time
 const wsl=()=>LV?!lvOpen()?[]:windows().filter(t=>dayOf(t)==LV.shop.day).map(t=>({t,left:LV.shop.cap-(LV.day?.s?.[minOf(t)]||0)})):windows().map(t=>({t,left:1}));
@@ -125,7 +127,7 @@ function vBuy(){
  if(!S.open)return`<div class="chat">${H.join('')}${bot('Sorry, the shop is not taking orders right now. Please check again soon.')}</div>`;
  if(LV){for(const id of S.mine||[]){const o=LV.orders[id];if(o)H.push(me(words(JSON.parse(o.l))),mineCard(o))}
   if(!LV.ready)return loading('Connecting to the shop');
-  if(!sl.length)return`<div class="chat">${H.join('')}${bot(LV.shop?.paused&&LV.shop.day>=today()?'The shop is very busy and has paused new orders. Please check again soon.':`The shop is not taking orders right now. Pickup is usually from ${mins(WA.open)} to ${mins(WA.close)}.`)}</div>`;
+  if(!sl.length)return`<div class="chat">${H.join('')}${bot(lvAway()?'The shop is not connected right now. Please check again in a few minutes.':LV.shop?.paused&&LV.shop.day>=today()?'The shop is very busy and has paused new orders. Please check again soon.':`The shop is not taking orders right now. Pickup is usually from ${mins(WA.open)} to ${mins(WA.close)}.`)}</div>`;
   if(sl.every(s=>s.left<1))return`<div class="chat">${H.join('')}${bot('Every pickup time is full. Please check again soon.')}</div>`}
  if(WA&&!sl.length)return`<div class="chat">${bot(`Closed for today. Orders open again tomorrow for pickup from ${mins(WA.open)} to ${mins(WA.close)}.`)}</div>`;
  if(WA&&S.sent)return`<div class="chat">${me(S.sent.text)}${bot('Did you press Send in WhatsApp? <b>Your order counts only when the shop replies OK.</b> '+e(WA.pay))}<div class="chips"><button class="p" data-a="wagain">Open WhatsApp again</button><button data-a="wnew">Start a new order</button></div></div>`;
@@ -236,7 +238,7 @@ const phoneOf=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length==12&&d.start
 const oops=()=>toast('That did not go through. Check the internet and try again.');
 const A={
  async lvplace(){const n=ui.name.trim(),p=phoneOf(ui.phone),L=lines();if(ui.busy)return;if(!n){$('cname').focus();return toast('Please add your name for the order.')}if(!p){$('cphone').focus();return toast('Please enter a 10-digit mobile number.')}
-  if(!wsl().some(s=>s.t==ui.slot&&s.left>0)){ui.slot=null;draw();return toast('That time is no longer free. Please choose another.')}
+  if(!wsl().some(s=>s.t==ui.slot&&s.left>0)){ui.slot=null;draw();return toast(!lvOpen()?'The shop has stopped taking orders.':'That time is no longer free. Please choose another.')}
   const o={name:n,phone:p,l:JSON.stringify(L.map(l=>({n:l.x.n,q:l.q,p:l.x.p}))),total:total(),day:dayOf(ui.slot),slot:minOf(ui.slot)},sig=JSON.stringify(o);
   if(S.sig!=sig){S.sig=sig;S.key=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('')}S.who={n,p};ui.busy=true;save();draw();
   try{const id=await LV.store.place({...o,key:S.key});S.mine=[...(S.mine||[]).filter(i=>i!=id),id].slice(-5);S.sig=S.key=null;S.last=L.map(l=>[l.x.id,l.q]);S.cart={};Object.assign(ui,{slot:null,menu:false,review:false,ask:null,log:[],more:false,busy:false});commit();follow(id);scrollTo(0,0)}
@@ -249,7 +251,8 @@ const A={
  lvsound(){snd.testing=Date.now()+4000;snd.start();setTimeout(()=>snd.sync(),4100);toast('This is the new-order sound. Turn up the media volume if it is too soft.',0,6000)},
  lvst(d){const o=LV.list.find(x=>x.id==d.id),was=o.st;LV.store.setStatus(d.id,d.s).catch(oops);if(/done|missed|declined/.test(d.s)){undo=()=>LV.store.setStatus(d.id,was,d.s).catch(oops);toast(`Token ${o.no}: ${{done:'collected',missed:'not collected',declined:'declined'}[d.s]}.`,1)}},
  lvout(d){const n=item(d.id).n,out=LV.shop?.out||[];LV.store.setShop({out:out.includes(n)?out.filter(x=>x!=n):[...out,n]}).catch(oops)},
- signin(){LV.store.signIn().catch(x=>/popup-closed|cancelled-popup/.test(x.code)||toast(/popup-blocked/.test(x.code)?'The browser blocked the sign-in window. Allow pop-ups and try again.':'Sign-in did not work. Please try again.'))},signout(){LV.store.signOut?.()},
+ signin(){LV.store.signIn().catch(x=>/popup-closed|cancelled-popup/.test(x.code)||toast(/popup-blocked/.test(x.code)?'The browser blocked the sign-in window. Allow pop-ups and try again.':'Sign-in did not work. Please try again.'))},async signout(){if(LV.staff?.ok&&lvOn()){if(!ui.bye){ui.bye=true;setTimeout(()=>ui.bye=false,8000);const n=LV.list.filter(o=>/new|ok|ready/.test(o.st)).length;return toast(`Signing out stops new orders.${n?` ${n} order${n>1?'s are':' is'} still waiting.`:''} Press Sign out again to confirm.`,0,8000)}
+  ui.bye=false;await Promise.race([LV.store.setShop({paused:true}).catch(()=>{}),new Promise(r=>setTimeout(r,4000))])}LV.store.signOut?.()},
  more(){ui.more=true;draw()},jump(d){$('sec'+d.i).scrollIntoView({block:'start'})},wagain(){waOpen(S.sent.text)},wnew(){S.sent=null;S.cart={};ui.slot=null;ui.more=false;ui.log=[];commit();scrollTo(0,0)},
  wsend(){if(!ui.name.trim()){$('cname').focus();return toast('Please add your name for the order.')}if(!windows().includes(ui.slot)){ui.slot=null;draw();return toast('That time has passed. Please choose another.')}const t=waText();S.sent={text:t};S.last=lines().map(l=>[l.x.id,l.q]);waOpen(t);ui.menu=false;ui.review=false;commit();scrollTo(0,0)},
  q(d){const x=item(d.id),q=(S.cart[d.id]||0)+ +d.d;if(x.st!=null&&q>x.st)return toast(`Only ${x.st} left.`);if(q>20)return toast('For more than 20, please call the shop.');if(q<1)delete S.cart[d.id];else S.cart[d.id]=q;commit()},
@@ -299,10 +302,10 @@ LV&&(LV.snd=snd);
 const awake=()=>{if(window.STAFF&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
 function applyShop(){const base=fromShop().menu;S.menu=base.map(x=>({...x,off:x.off||!!LV.shop?.out?.includes(x.n),p:LV.shop?.prices?.[x.n]??x.p}))}
 function begin(){const st=LV.store=window.ZPStore({code:SHOP.code,config:window.FB});if(S.who){ui.name=S.who.n;ui.phone=S.who.p}
- st.watchShop((s,d,err)=>{if(err){$('state').textContent='No connection to the shop';return}LV.shop=s;LV.day=d;LV.ready=true;applyShop();snd.sync();if(window.STAFF)settle();soft()});
- if(!window.STAFF)return(S.mine||[]).forEach(follow);
+ st.watchShop((s,d,err)=>{if(err){$('state').textContent='No connection to the shop';return}const look=()=>JSON.stringify([LV.ready,{...LV.shop,seen:0},LV.day,lvOpen()]),was=look();LV.shop=s;LV.day=d;LV.ready=true;if(was==look())return;applyShop();snd.sync();if(window.STAFF)settle();soft()});
+ if(!window.STAFF){let was=lvOpen();setInterval(()=>{if(was!=lvOpen()){was=!was;soft()}},5000);return(S.mine||[]).forEach(follow)}
  let stop;addEventListener('click',()=>{snd.start();awake()});document.addEventListener('visibilitychange',awake);
- setInterval(()=>{const n=LV.list.filter(o=>o.st=='new').length;document.title=(n?`(${n} new) `:'')+SHOP.name+' | Staff';snd.sync();settle();if(LV.off&&snd.need()&&!n){if(++LV.gone%10==0)snd.lost?.play().catch(()=>{})}else LV.gone=0},6000);LV.gone=0;
+ setInterval(()=>{const n=LV.list.filter(o=>o.st=='new').length;document.title=(n?`(${n} new) `:'')+SHOP.name+' | Staff';snd.sync();settle();if(LV.staff?.ok&&lvOn()&&!LV.off&&Date.now()-(LV.beat||0)>=MINS){LV.beat=Date.now();st.beat().catch(()=>LV.beat=0)}if(LV.off&&snd.need()&&!n){if(++LV.gone%10==0)snd.lost?.play().catch(()=>{})}else LV.gone=0},6000);LV.gone=0;
  st.onStaff(u=>{stop?.();stop=null;LV.staff=u;LV.list=[];snd.sync();if(u?.ok){stop=st.watchOrders(today(),(l,off,err)=>{LV.off=off;if(l){LV.list=l;snd.sync();for(const o of l)if(!LV.hist[o.phone]){LV.hist[o.phone]=[];st.history(o.phone).then(h=>{LV.hist[o.phone]=h;soft()},()=>delete LV.hist[o.phone])}}soft()});settle()}soft()})}
 if(window.STAFF&&LV){addEventListener('beforeinstallprompt',v=>{v.preventDefault();ui.inst=v;soft()});addEventListener('appinstalled',()=>{ui.inst=null;toast('Installed. Open it from the new icon.');soft()})}
 if(LV){window.ZP=LV;const c=document.createElement('script');c.src=ROOT+'assets/'+(window.FB?'live':'practice')+'.js'+VER;c.onload=begin;c.onerror=()=>$('state').textContent='Could not load. Check the internet and reload.';document.head.append(c)}
