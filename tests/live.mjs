@@ -81,8 +81,9 @@ ok('summaries hold no names or phone numbers',!/9000000001|Old Customer|98765/.t
 await staff.setViewportSize({width:320,height:800});ok('summary fits 320 px',await staff.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await staff.setViewportSize({width:390,height:844});
 await staff.getByRole('button',{name:/^Orders/}).click();
 // the staff phone goes quiet: seen from a customer phone five minutes later
-await cust.clock.setSystemTime((P?+at:Date.now())+9*6e4);ok('customer cannot order when the staff phone goes quiet',await see(cust,/not connected right now/));
-await cust.clock.setSystemTime(P?await staff.evaluate(()=>Date.now()):realNow());ok('and can again when it is back',await see(cust,/anything else|Same as last|What would you like/));
+if(!P){await cust.clock.setSystemTime(Date.now()+9*6e4);ok('customer cannot order when the staff phone goes quiet',await see(cust,/not connected right now/));
+await cust.clock.setSystemTime(realNow());ok('and can again when it is back',await see(cust,/anything else|Same as last|What would you like/));
+}
 ok('the staff page keeps reporting in',await staff.waitForFunction(()=>ZP.beat>0,null,{timeout:9000}).then(()=>true,()=>false));
 if(!P){await tap(staff,'Sign out');ok('signing out asks first',await see(staff,/Signing out stops new orders/));await tap(staff,'Sign out');ok('staff are signed out',await see(staff,'Staff sign-in'));ok('customer cannot order after staff sign out',await see(cust,/paused new orders/));
  await staff.evaluate(()=>ZP.store.testSignIn('owner@example.com'));await see(staff,'New orders paused');await tap(staff,'Start again');ok('staff can sign in and start again',await see(cust,/anything else|Same as last|What would you like/))}
