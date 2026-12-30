@@ -53,7 +53,7 @@ service cloud.firestore {
       match /summary/{day} {
         allow read: if isStaff();
         allow create, update: if isStaff() && request.resource.data.day == day
-          && request.resource.data.keys().hasOnly(['day', 'orders', 'collected', 'missed', 'cancelled', 'declined', 'open', 'sales', 'busy', 'items', 'accept', 'wait']);
+          && request.resource.data.keys().hasOnly(['day', 'orders', 'collected', 'missed', 'cancelled', 'declined', 'open', 'sales', 'busy', 'items', 'accept']);
       }
 
       match /orders/{id} {
@@ -65,7 +65,7 @@ service cloud.firestore {
           let o = request.resource.data;
           let s = get(base()).data;
           return o.keys().hasOnly(['name', 'phone', 'l', 'total', 'day', 'slot', 'key', 'uid', 'no', 'st', 'here', 'made'])
-            && o.uid == request.auth.uid && o.st == 'new' && o.here == false && o.made == request.time
+            && o.uid == request.auth.uid && o.st == 'new' && o.get('here', false) == false && o.made == request.time
             && o.name is string && o.name.size() > 0 && o.name.size() <= 40
             && o.phone is string && o.phone.matches('^[6-9][0-9]{9}$')
             && o.l is string && o.l.size() > 2 && o.l.size() <= 3000
@@ -91,10 +91,9 @@ service cloud.firestore {
           && id == request.resource.data.day + '-' + string(request.resource.data.no)
           && getAfter(dayPath(request.resource.data.day)).data.last == id
           && getAfter(dayPath(request.resource.data.day)).data.n == request.resource.data.no;
-        // The customer can say "I have arrived", or cancel before it is ready.
+        // The customer can cancel before it is ready.
         allow update: if request.auth != null && resource.data.uid == request.auth.uid
-          && ((changed(['here', 't']) && request.resource.data.here == true && timed('here', 'here') && resource.data.st in ['new', 'ok', 'ready'])
-            || (changed(['st']) && request.resource.data.st == 'cancelled' && resource.data.st in ['new', 'ok']
+          && ((changed(['st']) && request.resource.data.st == 'cancelled' && resource.data.st in ['new', 'ok']
               && getAfter(dayPath(resource.data.day)).data.last == id
               && getAfter(dayPath(resource.data.day)).data.s[string(resource.data.slot)] == get(dayPath(resource.data.day)).data.s[string(resource.data.slot)] - 1));
         // Staff change only the status, never the name, phone or items.

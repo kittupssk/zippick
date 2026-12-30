@@ -21,7 +21,6 @@ window.ZPStore=({code,config})=>{
   watchOrder(id,cb){let un=()=>{};me().then(()=>{un=onSnapshot(doc(orders,id),x=>cb(x.exists()?row(x):null),()=>cb(null))});return()=>un()},
   cancel:id=>runTransaction(db,async t=>{const r=doc(orders,id),o=(await t.get(r)).data(),y=(await t.get(day(o.day))).data();if(!/^(new|ok)$/.test(o.st))throw fail('late');
    t.update(r,{st:'cancelled'});t.set(day(o.day),{n:y.n,s:{...y.s,[o.slot]:y.s[o.slot]-1},last:id})}),
-  here:id=>updateDoc(doc(orders,id),{here:true,'t.here':serverTimestamp()}),
   onStaff:cb=>onAuthStateChanged(auth,async u=>{if(!u||u.isAnonymous||!u.email)return cb(null);const email=u.email.toLowerCase();
    try{cb({ok:(await getDoc(doc(shop,'staff',email))).exists(),email})}catch(e){cb({ok:false,email,offline:e.code=='unavailable'})}}),
   signIn:()=>signInWithPopup(auth,new GoogleAuthProvider),signOut:()=>signOut(auth),
