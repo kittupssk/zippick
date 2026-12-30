@@ -114,6 +114,19 @@ Then('the staff page can be installed as {string}', async ({ world }, name: stri
 });
 Then('the customer page cannot be installed', async ({ world }) => expect((await world.customer()).locator('link[rel=manifest]')).toHaveCount(0));
 
+const iconSize = (page: any, src: string) => page.evaluate((u: string) => new Promise(done => { const i = new Image(); i.onload = () => done(`${i.naturalWidth}x${i.naturalHeight}`); i.onerror = () => done('missing'); i.src = u; }), src);
+Then("the page's icon can be downloaded", async ({ world }) => {
+  const page = await world.phone('visitor', '');
+  for (const rel of ['icon', 'apple-touch-icon']) expect(await iconSize(page, await page.locator(`link[rel="${rel}"]`).evaluate((l: HTMLLinkElement) => l.href))).toBe('192x192');
+});
+Then("every icon in the staff app's install file can be downloaded at its stated size", async ({ world }) => {
+  const page = await world.phone('visitor', '');
+  const file = await page.locator('link[rel=manifest]').evaluate((l: HTMLLinkElement) => l.href);
+  const { icons } = await page.evaluate((u: string) => fetch(u).then(r => r.json()), file);
+  expect(icons.map((i: any) => i.purpose)).toContain('maskable');
+  for (const i of icons) expect(await iconSize(page, new URL(i.src, file).href)).toBe(i.sizes);
+});
+
 // ---- 30 days ----
 Given('there is a finished order from {int} days ago', ({ world }, daysAgo: number) => world.oldOrder({ daysAgo, no: 1, st: 'done', total: 100, acceptedAfter: 2 }));
 const saved = async (world: any) => world.store(await world.staff(), async (s: any) => ({ days: await s.summaries('2000-01-01'), orders: await s.ordersBetween('2000-01-01', '2999-01-01') }));

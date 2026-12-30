@@ -64,3 +64,19 @@ Feature: Loading, layout and accessibility
     Given the shop is taking orders
     Then the staff page can be installed as "Bujji Center Demo Staff"
     And the customer page cannot be installed
+
+  @practice
+  Scenario Outline: The <page> page shows the ZipPick icon
+    When a customer opens the address "<address>"
+    Then the page's icon can be downloaded
+
+    Examples:
+      | page     | address    |
+      | set-up   |            |
+      | customer | bcd/       |
+      | staff    | bcd/staff/ |
+
+  @practice
+  Scenario: Every icon of the staff app can be downloaded
+    When a customer opens the address "bcd/staff/"
+    Then every icon in the staff app's install file can be downloaded at its stated size

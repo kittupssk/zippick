@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "_site"  # only this folder is published
+icon_version = hashlib.sha256((ROOT / "assets/icon-512.png").read_bytes()).hexdigest()[:8]  # a new icon gets a new address, so phones fetch it
 RESERVED = {"assets", "shops", "scripts", "src", "tests", "config"}
 FIREBASE = ROOT / "config/firebase-web.json"  # public web settings, not a secret key
 MARK = "<!-- built from shops/"
@@ -113,7 +114,7 @@ def main():
         out = page.replace("{{title}}", html.escape(title)).replace("{{description}}", html.escape(desc))
         out = out.replace("{{base}}", base).replace("{{v}}", ver)
         app = staff and (shop["wa"] or {}).get("direct")
-        out = out.replace("{{app}}", f'<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="{base}assets/icon-192.png">\n' if app else "")
+        out = out.replace("{{app}}", f'<link rel="manifest" href="manifest.webmanifest">\n' if app else "").replace("{{icon}}", icon_version)
         return out.replace("{{shop}}", f"<script>window.SHOP={data}{';window.FB=' + fb if fb and (shop['wa'] or {}).get('direct') else ''}{';window.STAFF=true' if staff else ''}</script>\n{MARK}{shop['code']}.xlsx; edit that file, not this one -->\n" if shop else "")
 
     errors, shops = [], {}
@@ -143,7 +144,7 @@ def main():
                 "id": f"zippick-{code}-staff", "name": f"{s['name']} Staff", "short_name": f"{s['name'].split()[0][:12]} Staff",
                 "description": f"Orders for {s['name']}", "start_url": "./", "scope": "./", "display": "standalone", "lang": "en-IN",
                 "background_color": "#e9e1fa", "theme_color": "#5a2ea6",
-                "icons": [{"src": f"../../assets/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n, p in ((192, "any"), (512, "any"), (512, "maskable"))],
+                "icons": [{"src": f"../../assets/icon-{n}.png?v={icon_version}", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n, p in ((192, "any"), (512, "any"), (512, "maskable"))],
             }, ensure_ascii=False, indent=1), "utf-8")
         else:
             manifest.unlink(missing_ok=True)
