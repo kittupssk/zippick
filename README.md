@@ -35,7 +35,7 @@ In the Shop sheet, set **Orders arrive on** to ZipPick and fill in the hours, no
 - `config/firebase-web.json` holds the public web settings. It is not a secret key.
 - `firestore.rules` decides who can see and change what. After changing it, publish it again in the Firebase console.
 - `src/live.js` is bundled into `assets/live.js` with `npm run build`.
-- Every push runs `tests/` against the Firebase emulator. See the Actions tab.
+- Every push is tested against the Firebase emulator. See **Tests** below.
 - Staff can install their page as an app from the button at the bottom of the Orders screen. Customers are not asked to install anything.
 - While the shop is open, the staff page reports in every minute. If it stops for 4 minutes (closed, signed out, flat battery, no internet), customers cannot order until it is back.
 - Each finished day is saved as a summary with no customer details. Orders older than 30 days are then deleted. Both happen when staff open their page.
@@ -53,11 +53,43 @@ In the Shop sheet, set **Orders arrive on** to WhatsApp and fill in the hours, n
 
 It is public. Do not add UPI IDs, bank details, personal phone numbers or customer data. Add a shop's WhatsApp number only if the owner agrees to make it public.
 
-## Build it yourself
+## Tests
+
+The tests are plain-English scenarios in `tests/bdd/features`, run by [playwright-bdd](https://github.com/vitalets/playwright-bdd).
+
+| Folder | Covers |
+|---|---|
+| `functional` | Ordering, typed and Telugu orders, pickup times, order status, staff orders, menu and prices, daily summary, shop setup |
+| `operational` | Opening and closing, new-order sound, lost internet, orders at the same moment, loading, layout, accessibility, Excel files, 30-day deletion |
+| `security` | Database rules, staff access, harmful input, privacy, secrets |
+
+The tag on a scenario decides where it runs:
+
+| Tag | Runs in |
+|---|---|
+| `@practice` | One browser with a pretend clock. No Firebase needed. |
+| `@live` | Separate phones and the Firebase emulator |
+| `@rules` | The access rules directly, without the pages |
+| `@build` | The Excel page builder and the published files |
+| `@iphone` | The iPhone browser engine (WebKit) |
+| `@deployed` | The real site, after publishing. It only looks and never orders. |
 
 ```
-pip install openpyxl
-python3 scripts/build_shops.py
+npm ci && npx playwright install chromium
+pip install openpyxl==3.1.5
+npm run site            # build the site into _site
+npm test                # @practice and @build
+npm run test:firebase   # @live and @rules (needs Java 25)
 ```
 
-`.github/workflows/shops.yml` runs this after every change to `shops`, `assets` or `scripts`. Shop folders such as `sbbc` are generated, so do not edit them by hand.
+Each scenario uses its own shop code, so scenarios can run side by side. A scenario that passes only on its second try is reported as flaky.
+
+Not covered, so check by hand: a real locked phone, real Google sign-in, real voice input and loudness at the stall.
+
+## CI/CD
+
+`.github/workflows/ci-cd.yml` runs on every push: build, then all tests. On `main` it then publishes `_site` and checks the published site. If a price is wrong in an Excel file or a test fails, nothing is published and the site stays as it was. Reports are attached to each run in the Actions tab.
+
+- In the repo, **Settings > Pages > Source** must be **GitHub Actions**.
+- The pipeline does not publish `firestore.rules`. Do that in the Firebase console, before pushing a page that needs the new rules.
+- `_site` is generated, so do not edit it by hand.
