@@ -1,0 +1,116 @@
+# Every push is built and tested. On main, the site is published only if every test passes.
+name: CI/CD
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Build and check the code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.site.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install openpyxl==3.1.5
+      - run: npm ci
+      - name: Check that assets/live.js was built from src/live.js
+        run: npm run build && git diff --exit-code --stat assets/live.js
+      - name: Check for known security problems in packages
+        run: npm audit --audit-level=high
+      - name: Check types and that every test step exists
+        run: npm run types && npx bddgen
+      - name: Build the site from the Excel files
+        id: site
+        shell: bash
+        run: |
+          python scripts/build_shops.py | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "version=$(grep -o 'app.js?v=[a-z0-9]*' _site/index.html | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: {name: site, path: _site, retention-days: 7}
+
+  test:
+    name: Test (${{ matrix.name }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: screens and shop files, browser: chromium, run: "npx bddgen && npx playwright test --project=practice --project=build"}
+          - {name: live orders and database rules, browser: chromium, java: true, run: "npm run test:firebase"}
+          - {name: iPhone, browser: webkit, run: "npx bddgen && npx playwright test --project=iphone"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - if: matrix.java
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "25"}
+      - run: pip install openpyxl==3.1.5
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - uses: actions/download-artifact@v4
+        with: {name: site, path: _site}
+      - run: ${{ matrix.run }}
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: report - ${{ matrix.name }}
+          path: |
+            playwright-report
+            reports
+          retention-days: 14
+
+  deploy:
+    name: Publish the site
+    needs: [build, test]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {pages: write, id-token: write}
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    outputs:
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: site, path: _site}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: _site}
+      - id: pages
+        uses: actions/deploy-pages@v4
+
+  verify:
+    name: Check the published site
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ needs.deploy.outputs.url }}
+      SITE_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx bddgen && npx playwright test --project=deployed
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: {name: report - published site, path: playwright-report, retention-days: 14}
