@@ -72,7 +72,7 @@ Then('the customer page has no link to the staff page', async ({ world }) => exp
 const list = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(f => f.isDirectory() ? list(path.join(dir, f.name)) : [path.join(dir, f.name)]);
 When('the real site is built', ({}) => { expect(fs.existsSync('_site/index.html'), 'run python3 scripts/build_shops.py first').toBe(true); });
 Then('the site holds no Excel files, tests, access rules or source code', ({}) => {
-  const odd = list('_site').filter(f => !/^_site\/(404\.html|index\.html|assets\/[\w.-]+\.(js|css|png)|[a-z0-9]{2,20}\/(index\.html|staff\/(index\.html|manifest\.webmanifest)))$/.test(f));
+  const odd = list('_site').filter(f => !/^_site\/(404\.html|index\.html|staff\/manifest\.webmanifest|assets\/[\w.-]+\.(js|css|png)|[a-z0-9]{2,20}\/(index\.html|staff\/(index\.html|manifest\.webmanifest)))$/.test(f));
   expect(odd).toEqual([]);
 });
 Then('every shop page says {string}', ({}, words: string) => {

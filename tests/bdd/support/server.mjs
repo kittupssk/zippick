@@ -21,7 +21,7 @@ http.createServer((req, res) => {
   if (!mode || !file.startsWith(ROOT) || !fs.existsSync(file)) { status = 404; file = path.join(ROOT, '404.html'); }
   let body = fs.readFileSync(file);
   if (file.endsWith('.html') && mode !== 'site') {
-    body = String(body).replace(/;window\.FB=\{.*?\}/, mode === 'live' ? `;window.FB=${EMULATOR}` : '');
+    body = String(body).replace(/;window\.FB=\{.*?\}/g, mode === 'live' ? `;window.FB=${EMULATOR}` : '');
   }
   res.writeHead(status, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(body);
 }).listen(8123, '127.0.0.1');

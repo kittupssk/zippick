@@ -15,7 +15,7 @@ export class ShopFiles {
   result = { ok: false, message: '' };
 
   constructor() {
-    for (const f of ['scripts', 'assets', 'config', '404.html']) fs.cpSync(f, path.join(this.root, f), { recursive: true });
+    for (const f of ['scripts', 'assets', 'config']) fs.cpSync(f, path.join(this.root, f), { recursive: true });
     fs.mkdirSync(path.join(this.root, 'shops'));
   }
   save(name = 'test1') {

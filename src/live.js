@@ -1,11 +1,15 @@
 // Live orders on Firebase. Build with: npm run build (writes assets/live.js)
 import{initializeApp}from'firebase/app';
 import{getAuth,connectAuthEmulator,signInAnonymously,signInWithPopup,signInWithCredential,GoogleAuthProvider,onAuthStateChanged,signOut}from'firebase/auth';
-import{getFirestore,connectFirestoreEmulator,doc,collection,getDoc,getDocs,onSnapshot,query,where,limit,runTransaction,updateDoc,deleteField,setDoc,writeBatch,serverTimestamp}from'firebase/firestore';
-window.ZPStore=({code,config})=>{
- const{emulator,...cfg}=config,app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+import{getFirestore,connectFirestoreEmulator,doc,collection,getDoc,getDocs,onSnapshot,query,where,limit,runTransaction,updateDoc,deleteDoc,deleteField,setDoc,writeBatch,serverTimestamp}from'firebase/firestore';
+const fail=c=>Object.assign(Error(c),{code:c});
+function connect({emulator,...cfg}){const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
  if(emulator){connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});connectFirestoreEmulator(db,'127.0.0.1',8080)}
- const shop=doc(db,'shops',code),orders=collection(shop,'orders'),day=d=>doc(shop,'days',d),fail=c=>Object.assign(Error(c),{code:c});
+ return{auth,db,signIn:()=>signInWithPopup(auth,new GoogleAuthProvider),signOut:()=>signOut(auth),
+  ...(emulator?{testSignIn:email=>signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub:email,email,name:'Test Person',email_verified:true})))}:{})}}
+window.ZPStore=({code,config})=>{
+ const{auth,db,...login}=connect(config);
+ const shop=doc(db,'shops',code),orders=collection(shop,'orders'),day=d=>doc(shop,'days',d);
  const me=async()=>{await auth.authStateReady();return(auth.currentUser||(await signInAnonymously(auth)).user).uid};
  // When two people order in the same moment, the rules refuse the second because its token number was just taken.
  // Reading again and retrying gives it the next number.
@@ -26,7 +30,7 @@ window.ZPStore=({code,config})=>{
    t.update(r,{st:'cancelled'});t.set(day(o.day),{n:y.n,s:{...y.s,[o.slot]:y.s[o.slot]-1},last:id})})),
   onStaff:cb=>onAuthStateChanged(auth,async u=>{if(!u||u.isAnonymous||!u.email)return cb(null);const email=u.email.toLowerCase();
    try{cb({ok:(await getDoc(doc(shop,'staff',email))).exists(),email})}catch(e){cb({ok:false,email,offline:e.code=='unavailable'})}}),
-  signIn:()=>signInWithPopup(auth,new GoogleAuthProvider),signOut:()=>signOut(auth),
+  ...login,
   watchOrders:(d,cb)=>onSnapshot(query(orders,where('day','>=',d)),{includeMetadataChanges:true},x=>cb(x.docs.map(row),x.metadata.fromCache),e=>cb(null,true,e)),
   setShop:p=>setDoc(shop,{...p,seen:serverTimestamp()},{mergeFields:[...Object.keys(p),'seen']}),
   beat:()=>updateDoc(shop,{seen:serverTimestamp()}),
@@ -35,5 +39,30 @@ window.ZPStore=({code,config})=>{
   ordersBetween:async(after,before)=>(await getDocs(query(orders,where('day','>',after),where('day','<',before)))).docs.map(row),
   saveSummary:s=>setDoc(doc(shop,'summary',s.day),s),
   history:async phone=>(await getDocs(query(orders,where('phone','==',phone),limit(30)))).docs.map(d=>({id:d.id,st:d.data().st})),
-  async tidy(before){const x=await getDocs(query(orders,where('day','<',before),limit(300)));if(x.empty)return;const b=writeBatch(db);x.docs.forEach(d=>b.delete(d.ref));await b.commit()},
-  ...(emulator?{testSignIn:email=>signInWithCredential(auth,GoogleAuthProvider.credential(JSON.stringify({sub:email,email,email_verified:true})))}:{})}};
+  async tidy(before){const x=await getDocs(query(orders,where('day','<',before),limit(300)));if(x.empty)return;const b=writeBatch(db);x.docs.forEach(d=>b.delete(d.ref));await b.commit()}}};
+
+// Shops that register themselves. vendors/(uid) is the application, seen only by that vendor and the ZipPick admin.
+// shopPages/(code) is what customers see; it exists only after the admin approves.
+window.ZPVendors=({config})=>{
+ const{auth,db,...login}=connect(config),vendor=u=>doc(db,'vendors',u),page=c=>doc(db,'shopPages',c),staff=(c,m)=>doc(db,'shops',c,'staff',m);
+ const pageOf=v=>({name:v.name,area:v.area,fssai:v.fssai,veg:v.veg,menu:v.menu,open:v.open,close:v.close,notice:v.notice,cap:v.cap,owner:v.uid});
+ const data=x=>({...x.data({serverTimestamps:'estimate'}),id:x.id});
+ return{...login,
+  onUser:cb=>onAuthStateChanged(auth,async u=>{if(!u||u.isAnonymous||!u.email)return cb(null);const email=u.email.toLowerCase();let admin=false,offline=false;
+   try{admin=(await getDoc(doc(db,'admins',email))).exists()}catch(x){offline=x.code=='unavailable'}cb({uid:u.uid,email,name:u.displayName||'',admin,offline})}),
+  watchMine:(uid,cb)=>onSnapshot(vendor(uid),x=>cb(x.exists()?data(x):null),()=>cb(null,true)),
+  watchPage:(code,cb)=>onSnapshot(page(code),x=>cb(x.exists()?data(x):null),()=>cb(null)),
+  async taken(code,uid){try{const x=await getDoc(page(code));return x.exists()&&x.data().owner!=uid}catch(x){if(x.code=='permission-denied')return true;throw x}},
+  apply:(u,v)=>setDoc(vendor(u.uid),{...v,uid:u.uid,email:u.email,st:'pending',note:'',at:serverTimestamp()}),
+  withdraw:uid=>deleteDoc(vendor(uid)),
+  // the owner changes the menu, hours or limits; today's sold-out list and prices start fresh
+  async savePage(code,p){const b=writeBatch(db),s=doc(db,'shops',code);b.update(page(code),p);if((await getDoc(s)).exists())b.set(s,{cap:p.cap,from:p.open,to:p.close,out:[],prices:{}},{mergeFields:['cap','from','to','out','prices']});await b.commit()},
+  watchVendors:cb=>onSnapshot(collection(db,'vendors'),x=>cb(x.docs.map(data)),()=>cb(null)),
+  watchPages:cb=>onSnapshot(collection(db,'shopPages'),x=>cb(Object.fromEntries(x.docs.map(d=>[d.id,data(d)]))),()=>cb(null)),
+  approve:v=>runTransaction(db,async t=>{const now=(await t.get(vendor(v.id))).data(),p=await t.get(page(v.code));
+   if(!now||now.st!='pending'||now.at?.toMillis()!=v.at?.toMillis())throw fail('changed');if(p.exists())throw fail('taken');
+   t.set(page(v.code),{...pageOf(now),on:true,live:false});t.set(staff(v.code,now.email),{ok:true});t.update(vendor(v.id),{st:'approved',note:''})}),
+  reject:(id,note)=>updateDoc(vendor(id),{st:'rejected',note}),
+  setLive:(code,live)=>updateDoc(page(code),{live}),
+  // a stopped shop has no page and no staff, so it cannot take orders
+  setOn(code,email,on){const b=writeBatch(db);b.update(page(code),{on});if(on)b.set(staff(code,email),{ok:true});else b.delete(staff(code,email));return b.commit()}}};

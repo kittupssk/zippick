@@ -1,9 +1,8 @@
 {
 const $=i=>document.getElementById(i),MIN=6e4,Q=15*MIN,SHOP=window.SHOP||null,ROOT=new URL('..',document.currentScript.src).href,VER=new URL(document.currentScript.src).search,KEY='zippick-'+(SHOP?SHOP.code:'demo');
-const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const{e,CAT,lib,num,okP,check,parse,sheet,okCode}=ZPCommon; // shared with the join page
 const rs=n=>'₹'+(Math.round(n*100)/100).toLocaleString('en-IN'),tm=t=>new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
 // name, Telugu, price, minutes, picture, on sample menu
-const CAT=[['Idli (4 pcs)','ఇడ్లీ',40,2,'idli',1],['Plain Dosa','ప్లెయిన్ దోశ',50,4,'dosa',1],['Masala Dosa','మసాలా దోశ',70,5,'masala',1],['Rawa Dosa','రవ్వ దోశ',75,7,'rawa',1],['Upma Dosa','ఉప్మా దోశ',80,6,'masala',1],['Puri (3 pcs)','పూరి',55,5,'puri',1],['Vada (2 pcs)','వడ',45,3,'vada',1],['Upma','ఉప్మా',40,2,'upma',1],['Pesarattu','పెసరట్టు',65,6,'pesar',1],['Filter Coffee','ఫిల్టర్ కాఫీ',25,2,'cup',1],['Tea','టీ',15,2,'cup',0],['Onion Dosa','ఉల్లి దోశ',65,5,'masala',0],['Set Dosa','సెట్ దోశ',60,5,'puri',0],['Uttapam','ఊతప్పం',70,7,'puri',0],['Pongal','పొంగల్',50,2,'upma',0],['Mysore Bonda','మైసూర్ బోండా',45,4,'puri',0]];
 const like=n=>{n=n.toLowerCase();const m=[['rawa','rawa'],['pesar','pesar'],['masala dosa|onion dosa|upma dosa','masala'],['dosa','dosa'],['idli|idly','idli'],['puri|poori|bonda|uttapam','puri'],['vada','vada'],['upma|pongal','upma'],['bajji|bujji|pakod|punugu','bajji'],['perugu|curd','curd'],['masala|chaat','chaat'],['tea|coffee|chai','cup']];return(m.find(x=>new RegExp(x[0]).test(n))||[0,'plate'])[1]};
 const teOf=n=>(CAT.find(c=>c[0].toLowerCase()===n.toLowerCase())||[])[1]||'';
 const food={
@@ -47,7 +46,6 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 S=load()||seed();
 if(SHOP&&S.rev!=SHOP.rev){Object.assign(S,fromShop(),{cart:{},last:[]});save()} // the Excel file changed
 const veg=()=>S.veg?'<small>All vegetarian</small>':'';
-const lib=()=>window.XLSX?Promise.resolve():new Promise((y,n)=>{const c=document.createElement('script');c.src=ROOT+'assets/xlsx.full.min.js';c.onload=y;c.onerror=n;document.head.append(c)});
 const item=id=>S.menu.find(x=>x.id==id),can=x=>x&&!x.off&&x.st!==0;
 const lines=()=>Object.entries(S.cart).map(([id,q])=>({x:item(id),q})).filter(l=>can(l.x)&&l.q>0).map(l=>({...l,q:l.x.st==null?l.q:Math.min(l.q,l.x.st)}));
 const total=()=>lines().reduce((a,l)=>a+l.x.p*l.q,0),sum=o=>o.l.reduce((a,l)=>a+l.p*l.q,0);
@@ -202,8 +200,7 @@ function vShop(){if(LV)return vLive();if(WA)return`<div class="box" style="max-w
  return sub+`<div class="sec" style="max-width:520px"><h2>Shop settings</h2><label>Shop name<input id="g-name" data-g="name" maxlength="50" value="${e(S.name)}"></label><label>Plates the kitchen makes at one time<input id="g-plates" data-g="plates" inputmode="numeric" value="${S.plates}"><small>Used to work out the wait. For dosas, this is how many fit on the tawa.</small></label><label>Most orders in each 15 minutes<input id="g-cap" data-g="cap" inputmode="numeric" value="${S.cap}"><small>When a time is full, customers must choose another.</small></label></div>`}
 
 // SriBalajiBujjiCenter or Sri Balaji Bujji Center -> sbbc
-function codeOf(n){n=String(n||'').trim();const w=n.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[^A-Za-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);return(w.length>1&&n!=ui.code?w.map(x=>x[0]).join(''):w.join('')).toLowerCase().slice(0,20)}
-const TAKEN=['assets','shops','scripts','src','tests','config'],okCode=c=>/^[a-z0-9]{2,20}$/.test(c)&&!TAKEN.includes(c);
+const codeOf=n=>ZPCommon.codeOf(n,n==ui.code);
 function vNew(){const W=[['pick','Tick a ready menu'],['paste','Paste a list'],['excel','Use Excel']];
  let b='';if(ui.way=='pick')b=`<p>Tick what the shop sells and correct the prices.</p><div class="pick">${CAT.map((c,i)=>`<div><input type="checkbox" id="c${i}" ${(ui.ticks?.[i]?.on??c[5])?'checked':''}><label for="c${i}">${e(c[0])}</label><input id="r${i}" inputmode="decimal" aria-label="Price of ${e(c[0])}" value="${e(ui.ticks?.[i]?.p??c[2])}"></div>`).join('')}</div><button class="p" data-a="fromticks" style="justify-self:start">Check the menu</button>`;
  if(ui.way=='paste')b=`<label for="paste">One item on each line, with its price at the end. A list from WhatsApp works.</label><textarea id="paste" rows="7" placeholder="Idli 40&#10;Masala Dosa - 70&#10;Puri 55/-">${e(ui.paste)}</textarea><button class="p" data-a="frompaste" style="justify-self:start">Check the menu</button>`;
@@ -217,11 +214,6 @@ function draw(){$('shop').textContent=S.name;$('state').textContent=WA?`${LV&&LV
  const n=lines().reduce((a,l)=>a+l.q,0);ui.n=n;bar();$('sum').textContent=`${n} item${n>1?'s':''}, ${rs(total())}. Done choosing`}
 const bar=()=>{$('bar').hidden=!(ui.tab=='buy'&&S.open)||!!(WA&&(S.sent||!wsl().length));$('sum').hidden=!(ui.menu&&ui.n)};
 const commit=()=>{save();draw()};
-const num=v=>{v=String(v??'').replace(/[₹,\s]|rs\.?|\/-/gi,'');return v===''||isNaN(v)?NaN:+v};
-const okP=p=>p>0&&p<=10000;
-function check(rows){const ok=[],bad=[],seen=new Set;for(const r of rows){const n=String(r.n??'').trim().slice(0,60),k=n.toLowerCase(),p=num(r.p);if(!n&&isNaN(p))continue;if(!n)bad.push('a row with no name');else if(!okP(p))bad.push(n+' (no valid price)');else if(seen.has(k))bad.push(n+' (listed twice)');else{seen.add(k);const c=CAT.find(c=>c[0].toLowerCase()==k||c[0].toLowerCase().replace(/ \(.*/,'')==k),m=num(r.m),s=num(r.s);ok.push({n,p,m:m>0&&m<=120?Math.round(m):c?c[3]:5,st:s>=0?Math.floor(s):null})}}return{ok,bad}}
-const parse=t=>check(t.split(/\n/).filter(l=>l.trim()).map(l=>{const m=l.trim().match(/^(.*?)[\s\-–:=.,]*(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(?:\/-|rs\.?|rupees)?$/i);return m&&m[1]?{n:m[1].replace(/[\s\-–:=]+$/,''),p:m[2]}:{n:l.trim()}}));
-function sheet(buf){const wb=XLSX.read(buf),r=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}).slice(0,1000);const h=r.findIndex(x=>x.some(c=>/item|name|product/i.test(c))&&x.some(c=>/price|rate|mrp|cost/i.test(c)));if(h<0)throw 0;const f=q=>r[h].findIndex(c=>q.test(c)),a=f(/item|name|product/i),p=f(/price|rate|mrp|cost/i),m=f(/min|time|wait/i),s=f(/stock|qty|quantity/i);return check(r.slice(h+1).map(x=>({n:x[a],p:x[p],m:x[m],s:x[s]})))}
 async function out(name,rows,info){try{await lib()}catch{return toast('Could not load the Excel tool. Check your connection.')}const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:26},{wch:10},{wch:10},{wch:10}];const wb=XLSX.utils.book_new();if(info){const i=XLSX.utils.aoa_to_sheet(info);i['!cols']=[{wch:28},{wch:34}];XLSX.utils.book_append_sheet(wb,i,'Shop')}XLSX.utils.book_append_sheet(wb,ws,'Menu');try{await dl.save({filename:name,data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})})}catch{toast('The file was not saved.')}}
 function place(p){if(S.orders.some(o=>o.pay==p.id))return; // same payment never makes two orders
  let code;do code=String(1000+Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/2**32*9000));while(S.orders.some(o=>/make|ready/.test(o.st)&&o.code==code));
@@ -236,12 +228,7 @@ function waText(){return`${isTom(ui.slot)?'Tomorrow ':''}${span(ui.slot)}: ${wor
 const waOpen=t=>{const u='https://wa.me/'+WA.number+'?text='+encodeURIComponent(t);if(!window.open(u,'_blank'))location.href=u};
 const phoneOf=v=>{let d=String(v||'').replace(/\D/g,'');if(d.length==12&&d.startsWith('91'))d=d.slice(2);if(d.length==11&&d[0]=='0')d=d.slice(1);return/^[6-9]\d{9}$/.test(d)?d:''};
 const oops=()=>toast('That did not go through. Check the internet and try again.');
-// light is the default on every phone; the choice is kept on this phone for all ZipPick pages
-const isDark=()=>document.documentElement.dataset.theme=='dark';
-function setMode(d){if(d)document.documentElement.dataset.theme='dark';else delete document.documentElement.dataset.theme;$('mode').setAttribute('aria-label',`Switch to ${d?'light':'dark'} colours`);document.querySelector('meta[name=theme-color]').content=d?'#193535':'#0b6b6b'}
-setMode(isDark());addEventListener('storage',v=>{if(v.key=='zippick-mode')setMode(v.newValue=='dark')});
 const A={
- mode(){const d=!isDark();setMode(d);try{localStorage.setItem('zippick-mode',d?'dark':'light')}catch{}},
  async lvplace(){const n=ui.name.trim(),p=phoneOf(ui.phone),L=lines();if(ui.busy)return;if(!n){$('cname').focus();return toast('Please add your name for the order.')}if(!p){$('cphone').focus();return toast('Please enter a 10-digit mobile number.')}
   if(!wsl().some(s=>s.t==ui.slot&&s.left>0)){ui.slot=null;draw();return toast(!lvOpen()?'The shop has stopped taking orders.':'That time is no longer free. Please choose another.')}
   const o={name:n,phone:p,l:JSON.stringify(L.map(l=>({n:l.x.n,q:l.q,p:l.x.p}))),total:total(),day:dayOf(ui.slot),slot:minOf(ui.slot)},sig=JSON.stringify(o);
@@ -289,7 +276,7 @@ let held=0;addEventListener('pointerdown',()=>held=Date.now(),true);for(const k 
 setInterval(()=>{if(Date.now()-held>5000&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)&&ui.tab!='new')draw()},30000);
 if(SHOP){$('logo').innerHTML=`<circle cx="24" cy="24" r="24" fill="#0b6b6b"/><text x="24" y="32" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">${e(SHOP.name[0])}</text>`;const s=!!window.STAFF; // customers and staff have separate pages; this is not a login
  document.querySelector('nav').hidden=true;document.documentElement.classList.add('one');ui.tab=s?'shop':'buy';
- $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+(LV&&!window.FB?'Practice mode: orders stay in this browser. ':SHOP.live?'':LV?'Test page. Please do not travel for these orders. ':'Test page. No real orders or payments. ')+(s?'<a href="../">Open the customer page</a>':SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
+ $('demo').innerHTML=(s?'<b class="zp">Staff screen</b> ':'<b class="zp">Powered by ZipPick</b> ')+(LV&&!window.FB?'Practice mode: orders stay in this browser. ':SHOP.live?'':LV?'Test page. Please do not travel for these orders. ':'Test page. No real orders or payments. ')+(s?`<a href="${SHOP.self?ROOT+SHOP.code+'/':'../'}">Open the customer page</a>`:SHOP.fssai?'FSSAI '+e(SHOP.fssai)+'.':'')}
 // redraw when news arrives, but never under a finger or while someone is typing
 let sf;const soft=()=>{clearTimeout(sf);if(Date.now()-held<5000||(document.activeElement?.tagName=='INPUT'&&document.activeElement.closest('main')))sf=setTimeout(soft,400);else draw()};
 const unfollow={};function follow(id){if(unfollow[id])return;unfollow[id]=LV.store.watchOrder(id,o=>{const was=LV.orders[id]?.st;LV.orders[id]=o;if(o&&was&&was!=o.st&&/ok|ready|declined/.test(o.st))beep();soft()})}
@@ -306,12 +293,14 @@ const snd={on:false,quiet:null,ring:null,lost:null,testing:0,
 LV&&(LV.snd=snd);
 const awake=()=>{if(window.STAFF&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};
 function applyShop(){const base=fromShop().menu;S.menu=base.map(x=>({...x,off:x.off||!!LV.shop?.out?.includes(x.n),p:LV.shop?.prices?.[x.n]??x.p}))}
+// if the owner changed the hours or the limit while the shop is open, use the new ones
+function freshen(){const s=LV.shop,w={cap:SHOP.cap,from:WA.open,to:WA.close};if(!LV.fresh&&SHOP.self&&LV.staff?.ok&&lvOn()){LV.fresh=true;if(s.cap!=w.cap||s.from!=w.from||s.to!=w.to)LV.store.setShop(w).catch(()=>{})}}
 function begin(){const st=LV.store=window.ZPStore({code:SHOP.code,config:window.FB});if(S.who){ui.name=S.who.n;ui.phone=S.who.p}
- st.watchShop((s,d,err)=>{if(err){$('state').textContent='No connection to the shop';return}const look=()=>JSON.stringify([LV.ready,{...LV.shop,seen:0},LV.day,lvOpen()]),was=look();LV.shop=s;LV.day=d;LV.ready=true;if(was==look())return;applyShop();snd.sync();if(window.STAFF)settle();soft()});
+ st.watchShop((s,d,err)=>{if(err){$('state').textContent='No connection to the shop';return}const look=()=>JSON.stringify([LV.ready,{...LV.shop,seen:0},LV.day,lvOpen()]),was=look();LV.shop=s;LV.day=d;LV.ready=true;if(was==look())return;applyShop();snd.sync();if(window.STAFF){settle();freshen()}soft()});
  if(!window.STAFF){let was=lvOpen();setInterval(()=>{if(was!=lvOpen()){was=!was;soft()}},5000);return(S.mine||[]).forEach(follow)}
  let stop;addEventListener('click',()=>{snd.start();awake()});document.addEventListener('visibilitychange',awake);
  setInterval(()=>{const n=LV.list.filter(o=>o.st=='new').length;document.title=(n?`(${n} new) `:'')+SHOP.name+' | Staff';snd.sync();settle();if(LV.staff?.ok&&lvOn()&&!LV.off&&Date.now()-(LV.beat||0)>=MINS){LV.beat=Date.now();st.beat().catch(()=>LV.beat=0)}if(LV.off&&snd.need()&&!n){if(++LV.gone%10==0)snd.lost?.play().catch(()=>{})}else LV.gone=0},6000);LV.gone=0;
- st.onStaff(u=>{stop?.();stop=null;LV.staff=u;LV.list=[];snd.sync();if(u?.ok){stop=st.watchOrders(today(),(l,off,err)=>{LV.off=off;if(l){LV.list=l;snd.sync();for(const o of l)if(!LV.hist[o.phone]){LV.hist[o.phone]=[];st.history(o.phone).then(h=>{LV.hist[o.phone]=h;soft()},()=>delete LV.hist[o.phone])}}soft()});settle()}soft()})}
+ st.onStaff(u=>{stop?.();stop=null;LV.staff=u;LV.list=[];snd.sync();if(LV.ready)freshen();if(u?.ok){stop=st.watchOrders(today(),(l,off,err)=>{LV.off=off;if(l){LV.list=l;snd.sync();for(const o of l)if(!LV.hist[o.phone]){LV.hist[o.phone]=[];st.history(o.phone).then(h=>{LV.hist[o.phone]=h;soft()},()=>delete LV.hist[o.phone])}}soft()});settle()}soft()})}
 if(window.STAFF&&LV){addEventListener('beforeinstallprompt',v=>{v.preventDefault();ui.inst=v;soft()});addEventListener('appinstalled',()=>{ui.inst=null;toast('Installed. Open it from the new icon.');soft()})}
 if(LV){window.ZP=LV;const c=document.createElement('script');c.src=ROOT+'assets/'+(window.FB?'live':'practice')+'.js'+VER;c.onload=begin;c.onerror=()=>$('state').textContent='Could not load. Check the internet and reload.';document.head.append(c)}
 addEventListener('pageshow',v=>{if(v.persisted){S=load()||S;draw()}}); // coming back with the Back button

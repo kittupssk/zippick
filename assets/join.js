@@ -1,0 +1,74 @@
+// A vendor registers a shop with a Google account, follows the application, and later changes the menu and hours.
+(()=>{
+const{ROOT,e,CAT,lib,num,okP,check,parse,sheet,codeOf,okCode}=ZPCommon,$=i=>document.getElementById(i),main=$('main'),DRAFT='zippick-join';
+const time=m=>{const h=Math.floor(m/60)%24;return`${h%12||12}:${String(m%60).padStart(2,'0')} ${h<12?'AM':'PM'}${m==1440?' (midnight)':''}`};
+const blank=()=>({person:'',phone:'',name:'',code:'',area:'',fssai:'',veg:false,open:1020,close:1320,notice:20,cap:3,menu:[]});
+let db,user,app,page,form=null,way='pick',paste='',bad=[],busy=false,mode='',un=[];
+let tt;const toast=m=>{clearTimeout(tt);$('toast').textContent=m;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,6000)};
+const keep=()=>{if(mode=='apply')try{localStorage.setItem(DRAFT,JSON.stringify(form))}catch{}};
+const draft=()=>{try{const d=JSON.parse(localStorage.getItem(DRAFT));return d&&Array.isArray(d.menu)?{...blank(),...d}:null}catch{return null}};
+const load=t=>`<div class="load" role="status"><span class="spin" aria-hidden="true"></span><p>${t}</p></div>`;
+const code=()=>codeOf(form.code||form.name,!!form.code);
+const pick=(id,label,list,v,note='')=>`<label for="${id}">${label}<select id="${id}">${list.map(([k,t])=>`<option value="${k}" ${k==v?'selected':''}>${t}</option>`).join('')}</select>${note?`<small>${note}</small>`:''}</label>`;
+const box=(id,label,v,o='',note='')=>`<label for="${id}">${label}<input id="${id}" value="${e(v)}" ${o}>${note?`<small>${note}</small>`:''}</label>`;
+const half=(a,b)=>Array.from({length:(b-a)/30+1},(_,i)=>[a+i*30,time(a+i*30)]);
+
+function menuPart(){const W=[['pick','Tick items'],['paste','Paste a list'],['excel','Excel']],M=form.menu;
+ let b='';if(way=='pick')b=`<p>Tick what you sell and correct the prices.</p><div class="pick">${CAT.map((c,i)=>`<div><input type="checkbox" id="c${i}"><label for="c${i}">${e(c[0])}</label><input id="r${i}" inputmode="decimal" aria-label="Price of ${e(c[0])}" value="${c[2]}"></div>`).join('')}</div><button data-a="ticks">Add ticked items</button>`;
+ if(way=='paste')b=`<label for="paste">One item on each line, with its price at the end. A WhatsApp message works.<textarea id="paste" rows="6" placeholder="Mirchi Bajji 50&#10;Egg Bajji - 50">${e(paste)}</textarea></label><button data-a="paste">Add these items</button>`;
+ if(way=='excel')b='<p>The sheet needs two columns: <b>Item</b> and <b>Price</b>.</p><button data-a="excel">Choose Excel or CSV file</button>';
+ return`<section class="sec"><h2>Menu and prices</h2>${M.length?`<div class="mlist" id="mlist">${M.map((x,i)=>`<div><input id="n${i}" aria-label="Item ${i+1}" maxlength="60" value="${e(x.n)}"><input id="p${i}" aria-label="Price of ${e(x.n)||'item '+(i+1)} in rupees" inputmode="decimal" value="${e(x.p)}"><button data-a="drop" data-i="${i}" aria-label="Remove ${e(x.n)||'item '+(i+1)}">Remove</button></div>`).join('')}</div>`:'<p>No items yet. Add them in any of these ways.</p>'}
+ ${bad.length?`<p class="err" role="alert">Not added: ${bad.map(e).join('; ')}</p>`:''}<button data-a="one">Add one item</button>
+ <div class="box"><div class="sub" style="margin:0">${W.map(([k,n])=>`<button data-a="way" data-k="${k}" aria-pressed="${way==k}">${n}</button>`).join('')}</div>${b}</div></section>`}
+function timesPart(){return`<section class="sec"><h2>Pickup times</h2><div class="two2">${pick('open','First pickup',half(0,1410),form.open)}${pick('close','Shop closes',half(30,1440),form.close)}${pick('notice','Notice you need',[[10,'10 minutes'],[15,'15 minutes'],[20,'20 minutes'],[30,'30 minutes'],[45,'45 minutes'],[60,'1 hour'],[120,'2 hours']].concat([10,15,20,30,45,60,120].includes(form.notice)?[]:[[form.notice,form.notice+' minutes']]),form.notice,'How early a customer must order.')}${box('cap','Most ZipPick orders in 15 minutes',form.cap,'inputmode="numeric" maxlength="2"','Start low. You can raise it later.')}</div></section>`}
+function formView(){const c=code();return`<form id="f" novalidate>${mode=='edit'?`<h2>Change ${e(form.name)}</h2><p>Your shop name, address and FSSAI number can be changed only by ZipPick.</p>`:`<p>Signed in as <b>${e(user.email)}</b>. <button type="button" data-a="out">Use another account</button></p>${app?.note?`<div class="box" role="alert"><b class="err">ZipPick asked for a change</b><span>${e(app.note)}</span></div>`:''}
+ <section class="sec"><h2>Your shop</h2><div class="two2">${box('name','Shop name',form.name,'maxlength="50"')}${box('code','Short name for the web address',form.code,`maxlength="20" autocapitalize="off" autocomplete="off" placeholder="${e(codeOf(form.name))}"`,'Small letters and numbers only.')}</div><p class="s">Customers will order at <b id="addr">${e(ROOT+c)}</b></p>
+ <div class="two2">${box('area','Area and city',form.area,'maxlength="60" placeholder="Chanda Nagar, Hyderabad"')}${box('fssai','FSSAI licence or registration number',form.fssai,'inputmode="numeric" maxlength="20" autocomplete="off"','14 digits, printed on your certificate.')}</div>
+ <label class="tickbox" for="veg"><input type="checkbox" id="veg" ${form.veg?'checked':''}>Everything I sell is vegetarian</label></section>
+ <section class="sec"><h2>Contact</h2><div class="two2">${box('person','Your name',form.person,'maxlength="60" autocomplete="name"')}${box('phone','Mobile number',form.phone,'type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="10 digits"')}</div><p class="s">Only ZipPick sees your name, number and email. Customers see your shop name, area, menu and FSSAI number.</p></section>`}
+ ${timesPart()}${menuPart()}<p class="err" id="err" role="alert"></p><div class="row"><button class="p" type="submit" ${busy?'disabled':''}>${busy?'Sending...':mode=='edit'?'Save changes':app?'Send again':'Send for approval'}</button>${mode=='edit'||app?'<button type="button" data-a="back">Go back</button>':''}</div></form>`}
+function statusView(){const A=ROOT+app.code,S=ROOT+'staff/?shop='+app.code;
+ if(app.st=='approved')return page&&page.on===false?`<div class="box"><h2>${e(app.name)} is switched off</h2><p>Customers cannot order right now. Please contact ZipPick.</p></div>`:`<div class="sec"><h2>${e(app.name)} is approved</h2><div class="box"><h3>Your staff screen</h3><p>Open this on the phone at your stall, and sign in with ${e(user.email)}.</p><a class="btn p" href="${e(S)}">Open staff screen</a></div><div class="box"><h3>Your customers order here</h3><p><a href="${e(A)}">${e(A)}</a></p><small>${page?.live?'Your shop is live.':'Your page says "Test page" until ZipPick makes it live. Try a few orders first.'}</small></div><div class="box"><h3>Menu, prices and hours</h3><button data-a="edit" ${page?'':'disabled'}>Change my shop</button></div></div><p>Signed in as ${e(user.email)}. <button data-a="out">Sign out</button></p>`;
+ return`<div class="sec"><h2>${app.st=='rejected'?'Please change your application':'Application sent'}</h2><div class="box">${app.st=='rejected'?`<p>${e(app.note)||'ZipPick could not approve this yet.'}</p>`:`<p>ZipPick will check <b>${e(app.name)}</b> and may call you on ${e(app.phone)}. This page updates by itself, so come back to it with the same Google account.</p>`}<div class="row"><button class="${app.st=='rejected'?'p':''}" data-a="fix">Change my application</button><button data-a="withdraw">Withdraw it</button></div></div></div><p>Signed in as ${e(user.email)}. <button data-a="out">Sign out</button></p>`}
+function draw(){
+ if(user===undefined)return main.innerHTML=load('Opening');
+ if(!user)return main.innerHTML=`<div class="sec"><h2>Let customers order before they arrive</h2><p>They choose a pickup time and pay you at the stall. You see each order on your phone.</p><ol class="steps"><li><b>Tell us about your shop.</b> Keep your FSSAI certificate and menu prices with you.</li><li><b>We check it</b> and may call you.</li><li><b>Your shop gets its own page</b> where customers order.</li></ol><button class="p" data-a="in">Continue with Google</button><p class="s">We use your Google account only to sign you in. ZipPick never sees your Google password.</p></div>`;
+ if(app===undefined)return main.innerHTML=load('Finding your shop');
+ main.innerHTML=mode?formView():statusView()}
+function start(u){un.forEach(f=>f());un=[];user=u;app=page=undefined;mode='';bad=[];draw();if(!u)return;let pageOf='';
+ un.push(db.watchMine(u.uid,(a,err)=>{if(err)return main.innerHTML='<div class="load"><h2>No connection</h2><p>Please check the internet and reload this page.</p></div>';
+  const first=app===undefined,was=app?.st;app=a;
+  if(a?.st=='approved'&&pageOf!=a.code){pageOf=a.code;un.push(db.watchPage(a.code,p=>{const n=JSON.stringify(p)!=JSON.stringify(page);page=p;if(!mode&&n)draw()}))}
+  if(!a&&(first||mode!='apply')){form=draft()||{...blank(),person:u.name.slice(0,60)};mode='apply'}
+  else if(a&&mode=='apply'&&a.st!=was)mode='';
+  else if(!first&&mode)return; // never redraw under someone who is typing
+  draw()}))}
+function read(){for(const k of['person','phone','name','code','area','fssai'])if($(k))form[k]=$(k).value;if($('veg'))form.veg=$('veg').checked;for(const k of['open','close','notice'])if($(k))form[k]=+$(k).value;if($('cap'))form.cap=$('cap').value;form.menu.forEach((x,i)=>{if($('n'+i)){x.n=$('n'+i).value;x.p=$('p'+i).value}});if($('paste'))paste=$('paste').value;keep()}
+function problem(){const t=k=>String(form[k]).trim(),ph=t('phone').replace(/\D/g,'').replace(/^(91|0)(?=\d{10}$)/,''),cap=num(form.cap);
+ if(mode!='edit'){if(!t('name'))return['name','Please enter your shop name.'];if(!okCode(code()))return['code','The short name needs 2 to 20 letters or numbers, and cannot be a word that ZipPick uses itself.'];if((window.FILESHOPS||[]).includes(code()))return['code','That short name is taken. Please choose another.'];if(!t('area'))return['area','Please enter your area and city.'];if(!/^\d{14}$/.test(t('fssai').replace(/\s/g,'')))return['fssai','The FSSAI number has 14 digits. Please check your certificate.'];if(!t('person'))return['person','Please enter your name.'];if(!/^[6-9]\d{9}$/.test(ph))return['phone','Please enter a 10-digit mobile number.']}
+ if(form.close<=form.open)return['close','The closing time must be later than the first pickup.'];if(!(Number.isInteger(cap)&&cap>=1&&cap<=50))return['cap','Most orders in 15 minutes must be a number from 1 to 50.'];
+ if(!form.menu.length)return['','Please add at least one item to your menu.'];if(form.menu.length>200)return['','A menu can have up to 200 items.'];const seen=new Set;
+ for(let i=0;i<form.menu.length;i++){const x=form.menu[i],n=String(x.n).trim(),p=num(x.p);if(!n)return['n'+i,`Item ${i+1} has no name.`];if(!okP(p))return['p'+i,`${n} needs a price between ₹1 and ₹10,000.`];if(seen.has(n.toLowerCase()))return['n'+i,`${n} is listed twice.`];seen.add(n.toLowerCase())}
+ return null}
+const settings=()=>({menu:JSON.stringify(form.menu.map(x=>({n:String(x.n).trim().slice(0,60),p:num(x.p)}))),open:form.open,close:form.close,notice:form.notice,cap:num(form.cap)});
+const wrong=(id,m)=>{$('err').textContent=m;if(id&&$(id)){$(id).setAttribute('aria-invalid','true');$(id).focus()}else $('err').scrollIntoView({block:'center'})};
+async function send(){read();document.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));const p=problem();if(p)return wrong(...p);if(busy)return;
+ const b=document.querySelector('#f [type=submit]'),word=b.textContent;busy=true;b.disabled=true;b.textContent='Sending...';const slow=new Promise((_,n)=>setTimeout(()=>n({code:'slow'}),15000)),done=()=>{busy=false;if(b.isConnected){b.disabled=false;b.textContent=word}};
+ try{if(mode=='edit'){await Promise.race([db.savePage(app.code,settings()),slow]);mode='';toast('Saved. Refresh your staff screen to see the new menu there.')}
+  else{const c=code();if(await Promise.race([db.taken(c,user.uid),slow])){done();return wrong('code','That short name is taken. Please choose another.')}
+   const t=k=>String(form[k]).trim();await Promise.race([db.apply(user,{person:t('person').slice(0,60),phone:t('phone').replace(/\D/g,'').replace(/^(91|0)(?=\d{10}$)/,''),name:t('name').slice(0,50),code:c,area:t('area').slice(0,60),fssai:t('fssai').replace(/\s/g,''),veg:form.veg,...settings()}),slow]);mode='';try{localStorage.removeItem(DRAFT)}catch{}}
+  done();draw();scrollTo(0,0)}catch(x){done();wrong('','That was not saved. Please check the internet and try again. Nothing you typed is lost.')}}
+const from=a=>({...blank(),...a,code:a.code||'',menu:JSON.parse(a.menu)});
+function addAll(D){const have=new Set(form.menu.map(x=>String(x.n).trim().toLowerCase()));bad=[...D.bad];let n=0;for(const x of D.ok)if(have.has(x.n.toLowerCase()))bad.push(x.n+' (already on your list)');else{form.menu.push({n:x.n,p:x.p});n++}keep();draw();if(n)toast(`${n} item${n>1?'s':''} added.`);$('mlist')?.scrollIntoView({block:'nearest'})}
+const fi=document.createElement('input');fi.type='file';fi.accept='.xlsx,.xls,.csv';fi.onchange=async()=>{const f=fi.files[0];fi.value='';if(!f)return;read();try{if(f.size>2e6)throw 0;await lib();addAll(sheet(await f.arrayBuffer()))}catch{bad=['this file. It needs the column headings Item and Price, and must be smaller than 2 MB'];draw()}};
+let sure=0;const A={
+ in(){db.signIn().catch(x=>/popup-closed|cancelled-popup/.test(x.code)||toast(/popup-blocked/.test(x.code)?'The browser blocked the sign-in window. Allow pop-ups and try again.':'Sign-in did not work. Please try again.'))},out(){db.signOut()},
+ way(d){read();way=d.k;bad=[];draw()},one(){read();form.menu.push({n:'',p:''});draw();$('n'+(form.menu.length-1)).focus()},drop(d){read();form.menu.splice(+d.i,1);keep();draw()},
+ ticks(){read();addAll(check(CAT.map((c,i)=>$('c'+i).checked?{n:c[0],p:$('r'+i).value}:{})))},paste(){read();const D=parse(paste);if(D.ok.length)paste='';addAll(D)},excel(){fi.click()},
+ fix(){form=from(app);mode='apply';bad=[];draw();scrollTo(0,0)},edit(){form=from(page);form.name=page.name;mode='edit';bad=[];draw();scrollTo(0,0)},back(){mode='';draw()},
+ withdraw(){if(Date.now()-sure>8000){sure=Date.now();return toast('This deletes your application. Press Withdraw it again to confirm.')}db.withdraw(user.uid).catch(()=>toast('That did not go through. Please try again.'))}};
+document.addEventListener('click',v=>{const b=v.target.closest('[data-a]');if(b){v.preventDefault();A[b.dataset.a](b.dataset)}});
+document.addEventListener('submit',v=>{v.preventDefault();send()});
+document.addEventListener('input',()=>{if(!mode)return;read();if($('addr')){$('addr').textContent=ROOT+code();$('code').placeholder=codeOf(form.name)}});
+draw();if(!window.ZPVendors||!window.FB)main.innerHTML='<div class="load"><h2>Joining is not open yet</h2><p>Please check again soon.</p></div>';else{db=ZPVendors({config:window.FB});window.ZP={db};db.onUser(start)}
+})();

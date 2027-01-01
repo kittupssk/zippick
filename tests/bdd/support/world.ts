@@ -20,6 +20,7 @@ export class World {
   timezone = 'Asia/Kolkata';
   dark = false;
   owner = 'owner@example.com';
+  registered = ''; // the vendor's email, when the scenario uses a shop that registered itself
   pageErrors: string[] = [];
   notes: Record<string, any> = {};
   private phones = new Map<string, { context: BrowserContext; page: Page }>();
@@ -63,14 +64,14 @@ export class World {
     return page;
   }
 
-  customer = (name = 'customer') => this.phone(name, 'bcd/');
+  customer = (name = 'customer') => this.phone(name, this.registered ? `${this.code}/` : 'bcd/');
 
   async staff(): Promise<Page> {
     const isNew = !this.phones.get('staff') || this.phones.get('staff')!.page.isClosed();
-    const page = await this.phone('staff', 'bcd/staff/');
+    const page = await this.phone('staff', this.registered ? `staff/?shop=${this.code}` : 'bcd/staff/');
     if (this.live && isNew && !this.notes.staffKnown) {
-      await this.addStaff(this.owner);
-      await this.signIn(page, this.owner);
+      if (!this.registered) await this.addStaff(this.owner);
+      await this.signIn(page, this.registered || this.owner);
       this.notes.staffKnown = true;
     }
     return page;
@@ -135,13 +136,23 @@ export class World {
   // ---- straight into the emulator, past the access rules ----
   async addStaff(email: string) { await this.write(`staff/${email}`, {}); }
 
-  async write(path: string, data: Record<string, unknown>) {
+  write(path: string, data: Record<string, unknown>) { return this.writeDoc(`shops/${this.code}/${path}`, data); }
+  private docs = 'http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/';
+  private key = { authorization: 'Bearer owner' };
+
+  /** One person's record in a collection, found by email. */
+  async readDoc(collection: string, email: string) {
+    const all = await (await fetch(`${this.docs}${collection}?pageSize=1000`, { headers: this.key })).json();
+    return (all.documents ?? []).find((d: any) => d.fields.email?.stringValue === email);
+  }
+  readPath = async (path: string) => (await fetch(this.docs + path, { headers: this.key })).status;
+
+  async writeDoc(path: string, data: Record<string, unknown>) {
     const parts = path.split('/'), id = parts.pop();
     const value = (v: any): any => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : typeof v === 'number' ? { integerValue: v }
       : v instanceof Date ? { timestampValue: v.toISOString() } : { mapValue: { fields: fields(v) } };
     const fields = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, value(v)]));
-    const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/shops/${this.code}/${parts.join('/')}?documentId=${id}`,
-      { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer owner' }, body: JSON.stringify({ fields: fields(data) }) });
+    const res = await fetch(`${this.docs}${[...parts, id].join('/')}`, { method: 'PATCH', headers: { 'content-type': 'application/json', ...this.key }, body: JSON.stringify({ fields: fields(data) }) });
     if (!res.ok) throw new Error(await res.text());
   }
 

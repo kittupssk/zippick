@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b6b6b">
+<link rel="icon" type="image/png" href="{{base}}assets/icon-192.png?v={{icon}}">
+<link rel="apple-touch-icon" href="{{base}}assets/icon-192.png?v={{icon}}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600&family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="{{base}}assets/app.css?v={{v}}">
+<script>try{if(localStorage.getItem("zippick-mode")=="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
+</head><body>
+<header><div class="w"><img src="{{base}}assets/icon-192.png?v={{icon}}" width="52" height="52" alt="" style="border-radius:14px"><div><h1>{{heading}}</h1><p id="state">{{line}}</p></div>{{mode}}</div></header>
+<main class="w form" id="main"></main>
+<div id="toast" role="status" hidden></div>
+<script src="{{base}}assets/common.js?v={{v}}"></script>
+<script>{{data}}</script>
+<script src="{{base}}assets/live.js?v={{v}}"></script>
+<script src="{{base}}assets/{{script}}.js?v={{v}}"></script>
+</body></html>

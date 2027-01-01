@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "_site"  # only this folder is published
 icon_version = hashlib.sha256((ROOT / "assets/icon-512.png").read_bytes()).hexdigest()[:8]  # a new icon gets a new address, so phones fetch it
-RESERVED = {"assets", "shops", "scripts", "src", "tests", "config"}
+RESERVED = {"assets", "shops", "scripts", "src", "tests", "config", "join", "admin", "staff"}
 FIREBASE = ROOT / "config/firebase-web.json"  # public web settings, not a secret key
 MARK = "<!-- built from shops/"
 
@@ -103,9 +103,18 @@ def read_shop(path):
     return shop
 
 
+def app_file(ident, name, short, about, base):
+    """What a phone needs to install a staff page as an app."""
+    return json.dumps({
+        "id": ident, "name": name, "short_name": short, "description": about, "start_url": "./", "scope": "./", "display": "standalone", "lang": "en-IN",
+        "background_color": "#dbf1ee", "theme_color": "#0b6b6b",
+        "icons": [{"src": f"{base}assets/icon-{n}.png?v={icon_version}", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n, p in ((192, "any"), (512, "any"), (512, "maskable"))],
+    }, ensure_ascii=False, indent=1)
+
+
 def main():
     page = (ROOT / "scripts/page.html").read_text("utf-8")
-    ver = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("app.js", "app.css", "practice.js", "live.js"))).hexdigest()[:8]
+    ver = hashlib.sha1(b"".join((ROOT / "assets" / f).read_bytes() for f in ("app.js", "app.css", "practice.js", "live.js", "common.js", "shop.js", "join.js", "admin.js"))).hexdigest()[:8]
 
     fb = json.dumps(json.loads(FIREBASE.read_text("utf-8"))).replace("<", "\\u003c") if FIREBASE.exists() else ""
 
@@ -131,7 +140,31 @@ def main():
         sys.exit("Nothing was changed.\n" + "\n".join(errors))
     shutil.rmtree(OUT, ignore_errors=True)  # a shop whose Excel file was removed goes away
     shutil.copytree(ROOT / "assets", OUT / "assets")
-    shutil.copy(ROOT / "404.html", OUT)
+    # Shops that registered themselves have no files here. GitHub shows 404.html for their address, and it opens the shop.
+    data = f"window.FILESHOPS={json.dumps(list(shops))}" + (f";window.FB={fb}" if fb else "")
+    mode = re.search(r'<button id="mode".*?</button>', page, re.S).group(0)
+    wait = '<style id="wait">nav,#demo,#bar{display:none!important}</style>\n'
+    app_tag = f'<script src="{{base}}assets/app.js?v={ver}"></script>'
+
+    def opener(base, extra):  # the shop app, started by shop.js once the shop has been read from the database
+        out = render("ZipPick", "Order ahead and pick up without waiting.", base)
+        out = out.replace("Tiffin Centre", "ZipPick").replace("Order ahead, pick up hot", "Opening the shop").replace("</head>", wait + "</head>", 1)
+        tag = app_tag.replace("{base}", base)
+        assert tag in out
+        return out.replace(tag, f'<script>{data}{extra}</script>\n<script src="{base}assets/shop.js?v={ver}"></script>')
+
+    find_root = """<script>var p=location.pathname,m=p.match(/^(\\/[^\\/]+\\/)(.+)$/);if(m&&m[2]!==m[2].toLowerCase())location.replace(m[1]+m[2].toLowerCase()+location.search+location.hash);document.write('<base href="'+(m?m[1]:'/')+'">')</script>\n"""
+    (OUT / "404.html").write_text(opener("", "").replace("<title>", find_root + "<title>", 1), "utf-8")
+    (OUT / "staff").mkdir()
+    (OUT / "staff/index.html").write_text(opener("../", ";window.STAFF=true").replace("</head>", '<link rel="manifest" href="manifest.webmanifest">\n</head>', 1), "utf-8")
+    (OUT / "staff/manifest.webmanifest").write_text(app_file("zippick-staff", "ZipPick Staff", "ZipPick Staff", "Orders for your shop", "../"), "utf-8")
+    form = (ROOT / "scripts/form.html").read_text("utf-8")
+    for name, title, heading, line in (("join", "Join ZipPick", "Join ZipPick", "Register your shop"), ("admin", "ZipPick admin", "ZipPick admin", "Check and approve shops")):
+        out = form
+        for k, v in {"title": title, "description": line, "heading": heading, "line": line, "mode": mode, "data": data, "script": name, "base": "../", "v": ver, "icon": icon_version}.items():
+            out = out.replace("{{" + k + "}}", v)
+        (OUT / name).mkdir()
+        (OUT / name / "index.html").write_text(out, "utf-8")
     (OUT / "index.html").write_text(render("ZipPick", "Order ahead and pick up without waiting.", ""), "utf-8")
     for code, s in shops.items():
         (OUT / code).mkdir(exist_ok=True)
@@ -140,12 +173,7 @@ def main():
         (OUT / code / "staff/index.html").write_text(render(f"{s['name']} | Staff", f"Staff screen for {s['name']}.", "../../", s, True), "utf-8")
         manifest = OUT / code / "staff/manifest.webmanifest"
         if (s["wa"] or {}).get("direct"):  # lets staff install their page as an app
-            manifest.write_text(json.dumps({
-                "id": f"zippick-{code}-staff", "name": f"{s['name']} Staff", "short_name": f"{s['name'].split()[0][:12]} Staff",
-                "description": f"Orders for {s['name']}", "start_url": "./", "scope": "./", "display": "standalone", "lang": "en-IN",
-                "background_color": "#dbf1ee", "theme_color": "#0b6b6b",
-                "icons": [{"src": f"../../assets/icon-{n}.png?v={icon_version}", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n, p in ((192, "any"), (512, "any"), (512, "maskable"))],
-            }, ensure_ascii=False, indent=1), "utf-8")
+            manifest.write_text(app_file(f"zippick-{code}-staff", f"{s['name']} Staff", f"{s['name'].split()[0][:12]} Staff", f"Orders for {s['name']}", "../../"), "utf-8")
         else:
             manifest.unlink(missing_ok=True)
         print(f"{code}: {s['name']}, {len(s['menu'])} items")

@@ -11,6 +11,7 @@ const PEOPLE: Record<string, [string, { email?: string; email_verified?: boolean
   'customer A': ['a'], 'customer B': ['b'],
   'the owner': ['o', { email: 'Owner@example.com', email_verified: true }],
   'staff of another shop': ['r', { email: 'rival@example.com', email_verified: true }],
+  'the admin': ['admin', { email: 'admin@example.com', email_verified: true }],
   'someone with an unverified email': ['f', { email: 'owner@example.com', email_verified: false }],
 };
 
@@ -25,18 +26,24 @@ export class Rules {
 
   async setUp() {
     this.env = await environment();
-    await this.admin(async d => { await setDoc(doc(d, this.path, 'staff', 'owner@example.com'), { ok: true }); await setDoc(doc(d, 'shops/other/staff/rival@example.com'), { ok: true }); });
+    await this.admin(async d => { await setDoc(doc(d, this.path, 'staff', 'owner@example.com'), { ok: true }); await setDoc(doc(d, 'shops/other/staff/rival@example.com'), { ok: true }); await setDoc(doc(d, 'admins/admin@example.com'), { ok: true }); });
   }
   async close() { shared = undefined; await this.env?.cleanup(); }
 
   admin = (run: (d: Firestore) => Promise<unknown>) => this.env.withSecurityRulesDisabled(c => run(c.firestore() as unknown as Firestore) as Promise<void>);
   as(who: string): Firestore {
     if (who === 'a visitor who is not signed in') return this.env.unauthenticatedContext().firestore() as unknown as Firestore;
-    const person = PEOPLE[who];
+    const person = this.person(who);
     if (!person) throw new Error(`Unknown person: ${who}`);
     return this.env.authenticatedContext(...person as [string]).firestore() as unknown as Firestore;
   }
-  uid = (who: string) => PEOPLE[who]?.[0] ?? 'nobody';
+  uid = (who: string) => this.person(who)?.[0] ?? 'nobody';
+  email = (who: string) => (this.person(who)?.[1]?.email ?? 'nobody@example.com').toLowerCase();
+  /** Vendors get their own id in each scenario, because applications are kept by id. */
+  private person(who: string): (typeof PEOPLE)[string] | undefined {
+    const id = who.replace('vendor ', 'v') + this.path.slice(-18);
+    return who.startsWith('vendor ') ? [id, { email: `${id}@example.com`.toLowerCase(), email_verified: true }] : PEOPLE[who];
+  }
 
   /** Remembers whether the rules allowed an action. Any other kind of error is a broken test, so it is thrown. */
   async attempt(action: Promise<unknown>) {
