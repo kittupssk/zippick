@@ -28,6 +28,17 @@ Edit the shop's Excel file and upload it again with the same name. If a price is
 
 To remove a shop, delete its Excel file.
 
+## Vendors who register themselves
+
+1. The vendor opens `/zippick/join`, signs in with Google and sends the shop's details and menu.
+2. The admin opens `/zippick/admin`, checks the FSSAI number and approves, or asks for changes.
+3. The shop opens at `/zippick/(short name)` and its staff screen at `/zippick/staff/?shop=(short name)`. No Excel file or new release is needed.
+
+- To make someone an admin, add `admins > (their Gmail address in small letters)` in Firestore by hand. No page can do this.
+- `vendors` holds applications, seen only by that vendor and the admin. `shopPages` holds what customers see.
+- These shops have no files in `_site`. GitHub shows `404.html` for their address, and `assets/shop.js` opens the shop.
+- Vendors type these details, so `assets/shop.js` cleans every value before a page uses it. Keep it that way.
+
 ## Take orders on ZipPick
 
 In the Shop sheet, set **Orders arrive on** to ZipPick and fill in the hours, notice and most orders in 15 minutes. Then, in Firestore, add each staff member as `shops > (short name) > staff > (their Gmail address in small letters)`.
