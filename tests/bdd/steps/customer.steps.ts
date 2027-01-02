@@ -103,3 +103,10 @@ Then('a late cancel by the customer is refused', async ({ world }) => {
   });
   expect(code).toBe('late');
 });
+
+Then('the customer sees token {int} above token {int}', async ({ world }, newer: number, older: number) => {
+  const page = await world.customer();
+  await expect(page.locator('.tick .code')).toHaveText([String(newer), String(older)]);
+  await page.reload();
+  await expect(page.locator('.tick .code')).toHaveText([String(newer), String(older)]);
+});

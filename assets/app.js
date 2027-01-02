@@ -118,12 +118,12 @@ function listen(){try{window.speechSynthesis?.cancel()}catch{}
 
 const secs=()=>[...new Set(S.menu.map(x=>x.sec).filter(Boolean))];
 function vBuy(){
- const mine=S.orders.filter(o=>o.mine&&o.st!='done').slice(-3),L=lines(),U=usual(),H=[];
+ const mine=S.orders.filter(o=>o.mine&&o.st!='done').slice(-3).reverse(),L=lines(),U=usual(),H=[];
  const sl=WA?wsl():slots();if(ui.slot&&!sl.some(s=>s.t==ui.slot&&s.left>0))ui.slot=null;
  for(const o of mine)H.push(me(words(o.l)),o.st=='refund'?`<div class="b"><b>Token ${o.no} is cancelled.</b> ${rs(sum(o))} goes back to your UPI account automatically (pretend refund).<div class="acts"><button data-a="hide" data-id="${o.no}">OK</button></div></div>`:
  `<div class="tick ${o.st=='ready'?'rdy':''}"><b>Token ${o.no}. ${o.st=='ready'?'Ready now, come and collect':'Paid. Being made for '+tm(o.at)}</b><span class="code">${o.code}</span><span>Show this pickup code at the counter</span>${o.st=='make'&&o.at-Date.now()>10*MIN?`<button data-a="cancel" data-id="${o.no}">Cancel and refund</button>`:''}</div>`);
  if(!S.open)return`<div class="chat">${H.join('')}${bot('Sorry, the shop is not taking orders right now. Please check again soon.')}</div>`;
- if(LV){for(const id of S.mine||[]){const o=LV.orders[id];if(o)H.push(me(words(JSON.parse(o.l))),mineCard(o))}
+ if(LV){for(const id of[...(S.mine||[])].reverse()){const o=LV.orders[id];if(o)H.push(me(words(JSON.parse(o.l))),mineCard(o))}
   if(!LV.ready)return loading('Connecting to the shop');
   if(!sl.length)return`<div class="chat">${H.join('')}${bot(lvAway()?'The shop is not connected right now. Please check again in a few minutes.':LV.shop?.paused&&LV.shop.day>=today()?'The shop is very busy and has paused new orders. Please check again soon.':`The shop is not taking orders right now. Pickup is usually from ${mins(WA.open)} to ${mins(WA.close)}.`)}</div>`;
   if(sl.every(s=>s.left<1))return`<div class="chat">${H.join('')}${bot('Every pickup time is full. Please check again soon.')}</div>`}

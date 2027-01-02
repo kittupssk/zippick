@@ -108,6 +108,7 @@ Feature: Placing an order
     And the customer orders "1 mirchi bajji"
     Then the staff see token 1 with "1 Egg Bajji" and a total of ₹50
     And the staff see token 2 with "1 Mirchi Bajji" and a total of ₹50
+    And the customer sees token 2 above token 1
 
   @practice
   Scenario: A returning customer can repeat the last order
