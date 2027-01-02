@@ -28,6 +28,7 @@ export default defineConfig({
     { ...project('rules', '@rules') }, //                      needs the Firebase emulator
     { ...project('build', '@build') },
     { ...project('iphone', '@iphone'), use: { ...devices['iPhone 14'], locale: 'en-IN', timezoneId: 'Asia/Kolkata' } },
+    { ...project('android', '@android'), workers: 1, retries: 0, timeout: 60_000 * (Number(process.env.IDLE_MINUTES || 5) + 8), use: phone }, // needs an Android emulator too
     { ...project('deployed', '@deployed'), use: phone }, //    needs SITE_URL; only looks, never orders
   ],
 });
