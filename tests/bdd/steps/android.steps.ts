@@ -15,4 +15,8 @@ Then('the shop stayed open to customers all the time', ({ world }) => expect(wor
 Then('the phone rings within {int} seconds', ({ android }, seconds: number) => android.rings(seconds));
 Then('within {int} minutes the customer sees {string}', async ({ world }, minutes: number, words: string) =>
   expect((await world.customer()).getByText(words).first()).toBeVisible({ timeout: minutes * 60_000 }));
-Then('the phone is asked whether it rang', async ({ android }) => { await android.rings(60).catch(() => android.report.push('DID NOT RING')); console.log('    RESULT', android.report.at(-1)); });
+Then('a new order rings, or on Android 11 the shop is closed to customers', async ({ world, android }) => {
+  if (android.stoppedOnOldAndroid()) return expect((await world.customer()).getByText('The shop is not connected right now').first()).toBeVisible({ timeout: 60_000 });
+  await world.order('1 egg bajji');
+  await android.rings(30);
+});

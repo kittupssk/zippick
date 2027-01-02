@@ -44,7 +44,7 @@ export class AndroidPhone {
 
   async openShop() {
     const { world } = this;
-    adb('root'); adb('wait-for-device');
+    await expect.poll(() => { try { adb('root'); adb('wait-for-device'); return shell('id -u'); } catch { return 'not yet'; } }, { timeout: 60_000, intervals: [3000] }).toBe('0');
     shell('dumpsys deviceidle unforce; dumpsys battery reset; settings put global low_power 0; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
     shell(`pm clear ${CHROME}`);
     shell(`echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line`);
@@ -116,6 +116,12 @@ export class AndroidPhone {
     expect(first.at, 'it was silent until the customer ordered').toBeGreaterThan(this.silentAt);
     this.note(`RANG at ${new Date(first.at).toISOString().slice(11, 19)}. Screen: ${shell('dumpsys power | grep -m1 mWakefulness=')}`);
   }
+
+  /**
+   * With battery saver on, Android 11 with its old Chrome (83) stops the page after a few minutes. Newer ones do not.
+   * So there the shop must be closed to customers instead, and everywhere else the phone must ring.
+   */
+  stoppedOnOldAndroid() { return this.world.notes.longestGap >= 240 && Number(shell('getprop ro.build.version.sdk')) <= 30; }
 
   /** What Android itself says about the sound, for the report. */
   evidence() {

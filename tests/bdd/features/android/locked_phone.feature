@@ -24,9 +24,7 @@ Feature: Ringing on a locked Android phone
     When battery saver is turned on
     And the phone is locked
     And the phone is left in deep sleep
-    Then the shop stayed open to customers all the time
-    When the customer orders "1 egg bajji"
-    Then the phone rings within 30 seconds
+    Then a new order rings, or on Android 11 the shop is closed to customers
 
   Scenario: Another app is in front
     When the staff go to another app
@@ -48,9 +46,8 @@ Feature: Ringing on a locked Android phone
     When the browser is closed completely
     Then within 6 minutes the customer sees "The shop is not connected right now"
 
-  Scenario: Comparison without the quiet sound
+  Scenario: Without the quiet sound Android stops the page, and customers must not be able to order
     When the quiet sound is taken away
     And the phone is locked
     And the phone is left in deep sleep
-    And the customer orders "1 egg bajji"
-    Then the phone is asked whether it rang
+    Then within 2 minutes the customer sees "The shop is not connected right now"

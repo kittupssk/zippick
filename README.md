@@ -83,6 +83,7 @@ The tag on a scenario decides where it runs:
 | `@rules` | The access rules directly, without the pages |
 | `@build` | The Excel page builder and the published files |
 | `@iphone` | The iPhone browser engine (WebKit) |
+| `@android` | The staff page ringing on locked Android emulators (several sizes and versions). Runs weekly and by hand in the "Android ring" workflow, not on every push: it takes 40 to 50 minutes. |
 | `@deployed` | The real site, after publishing. It only looks and never orders. |
 
 ```
