@@ -12,6 +12,7 @@ Feature: Ringing on a locked Android phone
     And the customer orders "1 egg bajji"
     Then the phone rings within 30 seconds
 
+  @long
   Scenario: Locked, off the charger and in Android's deep sleep
     When the phone is locked
     And the phone is left in deep sleep
@@ -46,3 +47,10 @@ Feature: Ringing on a locked Android phone
   Scenario: The browser is closed, so customers must not be able to order
     When the browser is closed completely
     Then within 6 minutes the customer sees "The shop is not connected right now"
+
+  Scenario: Comparison without the quiet sound
+    When the quiet sound is taken away
+    And the phone is locked
+    And the phone is left in deep sleep
+    And the customer orders "1 egg bajji"
+    Then the phone is asked whether it rang

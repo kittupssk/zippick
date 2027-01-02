@@ -10,6 +10,7 @@ const shell = (command: string) => adb('shell', command);
 /** A real Android (emulator or a phone on a cable) showing the staff page in its own Chrome. */
 export class AndroidPhone {
   readonly report: string[] = [];
+  private silentAt = 0;
   constructor(private world: World) {}
 
   private note(text: string) { const t = `${new Date().toISOString().slice(11, 19)}  ${text}`; this.report.push(t); console.log('   ', t); }
@@ -67,6 +68,7 @@ export class AndroidPhone {
     shell('dumpsys battery unplug; input keyevent KEYCODE_SLEEP');
     await wait(3000);
     expect(shell('dumpsys power | grep -m1 mWakefulness='), 'the screen is off').not.toContain('Awake');
+    await this.silent();
     this.note('Screen off and locked, charger unplugged');
   }
 
@@ -80,8 +82,14 @@ export class AndroidPhone {
       if (longest > 240) break;
     }
     this.world.notes.longestGap = longest;
+    await this.silent();
     this.note(`After ${minutes} min: deep sleep is ${shell('dumpsys deviceidle get deep')}. Longest time without a sign of life from the staff page: ${longest} s`);
   }
+
+  private async silent() { expect(await this.log(), 'no ring before an order').toEqual([]); this.silentAt = Date.now(); }
+
+  /** For comparison only: the same page without the sound that is meant to keep it awake. */
+  async withoutQuietSound() { await this.inPage('ZP.snd.need=()=>false;ZP.snd.sync();1'); this.note('The quiet sound was taken away'); }
 
   private async sinceSeen() {
     const res = await fetch(`http://127.0.0.1:8080/v1/projects/demo-zippick/databases/(default)/documents/shops/${this.world.code}`, { headers: { authorization: 'Bearer owner' } });
@@ -103,10 +111,10 @@ export class AndroidPhone {
   }
 
   async rings(seconds: number) {
-    const now = Date.now();
     await expect.poll(async () => (await this.log()).filter(l => l.what.startsWith('ringing')).length, { timeout: seconds * 1000, message: 'the phone rings' }).toBeGreaterThan(2);
     const first = (await this.log())[0];
-    this.note(`RANG. ${first.what}, ${((first.at - now) / 1000).toFixed(1)} s after the order reached the customer's screen. Screen: ${shell('dumpsys power | grep -m1 mWakefulness=')}`);
+    expect(first.at, 'it was silent until the customer ordered').toBeGreaterThan(this.silentAt);
+    this.note(`RANG at ${new Date(first.at).toISOString().slice(11, 19)}. Screen: ${shell('dumpsys power | grep -m1 mWakefulness=')}`);
   }
 
   /** What Android itself says about the sound, for the report. */

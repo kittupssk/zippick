@@ -22,9 +22,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: "Small phone, Android 11", api: 30, profile: Nexus 5}
+          - {name: "Phone, Android 13", api: 33, profile: pixel_6a}
           - {name: "Phone, Android 14", api: 34, profile: pixel_7}
+          - {name: "Folding phone, Android 15", api: 35, profile: pixel_fold}
+          - {name: "Tablet, Android 16", api: 36, profile: pixel_tablet}
+          - {name: "Phone, Android 14, long lock", api: 34, profile: pixel_7, long: true}
     env:
-      IDLE_MINUTES: ${{ inputs.idle_minutes || '5' }}
+      IDLE_MINUTES: ${{ matrix.long && (inputs.idle_minutes || '45') || '5' }}
+      ONLY: ${{ matrix.long && '@long' || '@android' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -51,7 +57,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
-          script: npx firebase emulators:exec --only auth,firestore --project demo-zippick "npx playwright test --project=android"
+          script: npx firebase emulators:exec --only auth,firestore --project demo-zippick "npx playwright test --project=android --grep $ONLY"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with: {name: "ring report - ${{ matrix.name }}", path: playwright-report, retention-days: 30}
